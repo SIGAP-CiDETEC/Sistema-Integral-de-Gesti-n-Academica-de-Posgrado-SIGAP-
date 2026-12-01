@@ -152,12 +152,21 @@ export type ConfigExamen = {
   restricciones: Restricciones;
   /** Tipos de examen (A, B, C…): versiones fijas; a cada aspirante se le asigna una. Sin tipo, sus preguntas salen al azar. */
   versiones?: VersionExamen[];
+  /** Los tipos usan la misma configuración que el examen (preguntas por nivel, valor y duración); si no, cada tipo la suya */
+  tiposMismaConfig?: boolean;
+  /** Configuración propia de cada tipo (por letra y área), cuando no usan la misma */
+  configTipos?: Record<string, Partial<Record<AreaEvalId, AjusteTipo>>>;
 };
+
+/** Lo que puede cambiar en un tipo de examen respecto a la configuración general de su área. */
+export type AjusteTipo = { cantidades: Record<NivelExamen, number>; valor: number; duracionMin: number };
 
 /** Un tipo de examen: las mismas preguntas (y los mismos números en las calculadas) para todos los que lo presentan. */
 export type VersionExamen = {
   id: string;
   generadoEl: string;
+  /** Configuración propia con la que se generó (si el tipo no usa la general) */
+  ajustes?: Partial<Record<AreaEvalId, AjusteTipo>>;
   areas: Partial<Record<AreaEvalId, Omit<ItemIntento, "valor" | "derechas">[]>>;
 };
 
@@ -579,16 +588,42 @@ const LETRAS = "ABCDEFGHIJ";
 /** Genera n tipos de examen (A, B, C…) con la configuración actual, procurando que no repitan preguntas entre sí. */
 export function generarVersiones(config: ConfigExamen, banco: Pregunta[], n: number): VersionExamen[] {
   const usadas: Record<AreaEvalId, Set<string>> = { matematicas: new Set(), programacion: new Set() };
+  const propia = config.tiposMismaConfig === false;
   return Array.from({ length: Math.max(1, Math.min(10, n)) }, (_, k) => {
+    const id = LETRAS[k];
     const areas: VersionExamen["areas"] = {};
+    const ajustes: NonNullable<VersionExamen["ajustes"]> = {};
     for (const a of AREAS_EXAMEN) {
       if (!config.areas[a].activa) continue;
-      const items = generarAlAzar(banco, a, config.areas[a].cantidades, config.pesos, usadas[a]);
+      const ajuste = propia ? ajusteDeTipo(config, id, a) : undefined;
+      if (ajuste) ajustes[a] = ajuste;
+      const items = generarAlAzar(banco, a, ajuste?.cantidades ?? config.areas[a].cantidades, config.pesos, usadas[a]);
       items.forEach((x) => usadas[a].add(x.id));
       areas[a] = items.map((x) => ({ id: x.id, ...(x.valores ? { valores: x.valores } : {}), ...(x.pares ? { pares: x.pares } : {}) }));
     }
-    return { id: LETRAS[k], generadoEl: new Date().toISOString(), areas };
+    return { id, generadoEl: new Date().toISOString(), areas, ...(propia ? { ajustes } : {}) };
   });
+}
+
+/** Configuración de un tipo en un área: la suya (si la tiene) o, para empezar, la general del área. */
+export function ajusteDeTipo(config: ConfigExamen, tipo: string, area: AreaEvalId): AjusteTipo {
+  const ca = config.areas[area];
+  const t = config.configTipos?.[tipo]?.[area];
+  return { cantidades: { ...ca.cantidades, ...t?.cantidades }, valor: t?.valor ?? ca.valor, duracionMin: t?.duracionMin ?? ca.duracionMin };
+}
+
+/** Cuántas preguntas tendrá el examen de un área para quien presenta un tipo (o al azar). */
+export function preguntasDelExamen(config: ConfigExamen, area: AreaEvalId, banco: Pregunta[] | undefined, tipo?: string): number {
+  const v = tipo ? config.versiones?.find((x) => x.id === tipo) : undefined;
+  if (v) return (v.areas[area] ?? []).filter((x) => !banco || banco.some((b) => b.id === x.id)).length;
+  return resumenArea(config, area, banco).preguntas;
+}
+
+/** Configuración del área para quien presenta un tipo: horario general, y preguntas, valor y duración del tipo si los tiene. */
+export function areaDeTipo(config: ConfigExamen, area: AreaEvalId, tipo?: string): ConfigArea {
+  const ca = config.areas[area];
+  const aj = tipo ? config.versiones?.find((v) => v.id === tipo)?.ajustes?.[area] : undefined;
+  return aj ? { ...ca, ...aj } : ca;
 }
 
 /** Preguntas de un tipo de examen (con el valor que hoy tiene cada una); se omiten las que ya no existen en el banco. */
@@ -646,9 +681,9 @@ export async function iniciarIntento(id: string, area: AreaEvalId): Promise<void
   if (e.intentos[k]) return;
   const otro = Object.values(e.intentos).find((i) => i.aspirante === id && !i.terminadoEl && new Date(i.limiteEl) > new Date());
   if (otro) throw new Error(`Primero termina tu examen de ${otro.area === "matematicas" ? "Matemáticas" : "Programación"}.`);
-  const ca = e.config.areas[area];
-  if (estadoVentana(ca) !== "abierta") throw new Error("El examen no está abierto en este momento.");
   const tipo = e.config.versiones?.find((v) => v.id === e.habilitados[id]?.versiones?.[area]);
+  const ca = areaDeTipo(e.config, area, tipo?.id);
+  if (estadoVentana(ca) !== "abierta") throw new Error("El examen no está abierto en este momento.");
   const items = tipo ? itemsDeVersion(tipo, area, e.banco, e.config.pesos) : generarAlAzar(e.banco, area, ca.cantidades, e.config.pesos);
   if (!items.length) throw new Error(`El examen todavía no tiene preguntas de ${area === "matematicas" ? "Matemáticas" : "Programación"}. Avisa al Departamento de Posgrado.`);
   const inicio = new Date();
@@ -787,7 +822,7 @@ export async function terminarIntento(id: string, area: AreaEvalId): Promise<voi
         if (p) puntos += x.valor * puntaje(p, i.respuestas[x.id], e.config.relacionarParcial, x);
       }
       const proporcion = puntosMax ? puntos / puntosMax : 0;
-      const valorExamen = e.config.areas[area].valor;
+      const valorExamen = areaDeTipo(e.config, area, i.version).valor;
       return {
         ...i,
         terminadoEl: new Date().toISOString(),

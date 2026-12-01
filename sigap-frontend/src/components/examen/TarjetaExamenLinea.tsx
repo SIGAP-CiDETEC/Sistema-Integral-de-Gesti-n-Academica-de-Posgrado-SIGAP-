@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, Clock, FileQuestion, PlayCircle } from "lucide-react";
 import { useAspiranteActivo } from "@/lib/aspirante-activo";
-import { areasHabilitadas, claveIntento, estadoVentana, useExamen } from "@/lib/examen";
+import { areaDeTipo, areasHabilitadas, claveIntento, estadoVentana, useExamen } from "@/lib/examen";
 import { nombreArea } from "@/lib/posgrado/datos";
 
 const fecha = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -24,8 +24,8 @@ export function TarjetaExamenLinea() {
       </p>
       <ul className="mt-2 space-y-1.5 text-sm">
         {areas.map((a) => {
-          const ca = config.areas[a];
           const i = intentos[claveIntento(id, a)];
+          const ca = areaDeTipo(config, a, i?.version ?? estado.habilitados[id]?.versiones?.[a]);
           const v = estadoVentana(ca);
           return (
             <li key={a} className="flex flex-wrap items-center gap-x-2 text-gray-700">

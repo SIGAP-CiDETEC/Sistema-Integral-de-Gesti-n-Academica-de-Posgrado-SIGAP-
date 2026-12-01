@@ -10,6 +10,7 @@ import {
   NIVELES,
   NOMBRE_NIVEL,
   disponibles,
+  ajusteDeTipo,
   generarVersiones,
   guardarConfig,
   itemsDeVersion,
@@ -20,6 +21,7 @@ import {
   type NivelExamen,
   type Pregunta,
   type Restricciones,
+  type AjusteTipo,
   type VersionExamen,
 } from "@/lib/examen";
 import { textoPlano } from "./Contenido";
@@ -202,7 +204,7 @@ function Formulario({ inicial, banco, soloLectura }: { inicial: ConfigExamen; ba
         );
       })}
 
-      <TiposExamen c={c} banco={banco} soloLectura={soloLectura} onCambio={(versiones) => set("versiones", versiones)} />
+      <TiposExamen c={c} banco={banco} soloLectura={soloLectura} onCambio={(cambio) => setC({ ...c, ...cambio })} />
 
       <Tarjeta titulo="Restricciones al presentar">
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -235,28 +237,109 @@ function Formulario({ inicial, banco, soloLectura }: { inicial: ConfigExamen; ba
 }
 
 /** Tipos de examen (A, B, C…): versiones fijas generadas con la configuración; en Aplicación se asigna una a cada aspirante. */
-function TiposExamen({ c, banco, soloLectura, onCambio }: { c: ConfigExamen; banco: Pregunta[]; soloLectura: boolean; onCambio: (v: VersionExamen[] | undefined) => void }) {
+function TiposExamen({ c, banco, soloLectura, onCambio }: { c: ConfigExamen; banco: Pregunta[]; soloLectura: boolean; onCambio: (cambio: Partial<ConfigExamen>) => void }) {
   const tipos = c.versiones ?? [];
-  const [n, setN] = useState(Math.max(tipos.length, 3));
+  const [n, setN] = useState(Math.max(tipos.length, 2));
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [editando, setEditando] = useState("A");
   const activas = AREAS_EVAL.filter((a) => c.areas[a.id].activa);
+  const misma = c.tiposMismaConfig !== false;
+  const letras = LETRAS_TIPO.slice(0, n).split("");
+  const tipoEditado = letras.includes(editando) ? editando : "A";
+  const setAjuste = (letra: string, area: AreaEvalId, cambio: Partial<AjusteTipo>) =>
+    onCambio({ configTipos: { ...c.configTipos, [letra]: { ...c.configTipos?.[letra], [area]: { ...ajusteDeTipo(c, letra, area), ...cambio } } } });
   const generar = () => {
     if (tipos.length && !window.confirm("¿Generar los tipos de nuevo? Cambian sus preguntas; quienes ya iniciaron su examen conservan las que les tocaron.")) return;
-    onCambio(generarVersiones(c, banco, n));
+    onCambio({ versiones: generarVersiones(c, banco, n) });
     notificar("Tipos generados. Guarda la configuración para conservarlos.", "exito");
   };
   return (
     <Tarjeta titulo={`Tipos de examen${tipos.length ? ` · ${tipos.map((t) => t.id).join(", ")}` : ""}`}>
       <p className="text-sm text-gray-600">
         Genera versiones fijas del examen (Tipo A, B, C…): todos los que presentan el mismo tipo reciben las mismas preguntas, con las opciones revueltas. En Aplicación eliges el tipo
-        de cada aspirante; quien no tenga tipo recibe preguntas al azar. Los tipos se arman con las preguntas por nivel de arriba y procuran no repetir preguntas entre sí.
+        de cada aspirante; quien no tenga tipo recibe preguntas al azar. Los tipos procuran no repetir preguntas entre sí.
       </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr] sm:items-start">
+        <label className="text-sm">
+          <span className="font-medium text-gray-900">Cuántos tipos</span>
+          <input type="number" min={1} max={10} value={n} onChange={(e) => setN(num(e.target.value, 1, 10, 2))} className={`${inputBase} mt-1 !w-24`} />
+        </label>
+        <label className="flex items-start gap-2 text-sm sm:mt-6">
+          <input type="checkbox" checked={misma} onChange={(e) => onCambio({ tiposMismaConfig: e.target.checked })} className="mt-1" />
+          <span>
+            <span className="font-medium text-gray-900">Todos los tipos con la misma configuración</span>
+            <span className="block text-xs text-gray-500">
+              Usan las preguntas por nivel, el valor y la duración de cada área (arriba). Si lo desmarcas, eliges la configuración de cada tipo; el horario es el mismo para todos.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      {!misma && (
+        <div className="mt-4 rounded-lg border border-gray-200 p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium text-gray-900">Configurar el tipo:</span>
+            {letras.map((l) => (
+              // <span> para que también se pueda revisar en la consulta (el formulario deshabilitado no lo bloquea)
+              <span
+                key={l}
+                role="button"
+                tabIndex={0}
+                onClick={() => setEditando(l)}
+                onKeyDown={(e) => e.key === "Enter" && setEditando(l)}
+                className={`cursor-pointer rounded-md px-3 py-1 font-semibold ${l === tipoEditado ? "bg-primary text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
+              >
+                Tipo {l}
+              </span>
+            ))}
+          </div>
+          {activas.map((a) => {
+            const aj = ajusteDeTipo(c, tipoEditado, a.id);
+            const puntos = NIVELES.reduce((t, nv) => t + aj.cantidades[nv] * c.pesos[nv], 0);
+            return (
+              <div key={a.id} className="mb-4 last:mb-0">
+                <p className="mb-2 text-sm font-semibold text-gray-900">
+                  Tipo {tipoEditado} · {a.nombre}
+                  <span className="ml-2 font-normal text-gray-500">
+                    {NIVELES.reduce((t, nv) => t + aj.cantidades[nv], 0)} preguntas · {puntos} puntos
+                  </span>
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {NIVELES.map((nv) => {
+                    const hay = disponibles(banco, a.id, nv).length;
+                    return (
+                      <label key={nv} className="text-xs">
+                        <span className="font-medium text-gray-800">{NOMBRE_NIVEL[nv]}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={200}
+                          value={aj.cantidades[nv]}
+                          onChange={(e) => setAjuste(tipoEditado, a.id, { cantidades: { ...aj.cantidades, [nv]: num(e.target.value, 0, 200, 0) } })}
+                          className={`${inputBase} mt-1 py-1`}
+                        />
+                        <span className={aj.cantidades[nv] > hay ? "text-red-700" : "text-gray-500"}>{hay} disponibles</span>
+                      </label>
+                    );
+                  })}
+                  <label className="text-xs">
+                    <span className="font-medium text-gray-800">Vale (puntos)</span>
+                    <input type="number" min={1} max={1000} value={aj.valor} onChange={(e) => setAjuste(tipoEditado, a.id, { valor: num(e.target.value, 1, 1000, 10) })} className={`${inputBase} mt-1 py-1`} />
+                  </label>
+                  <label className="text-xs">
+                    <span className="font-medium text-gray-800">Duración (min)</span>
+                    <input type="number" min={10} max={300} value={aj.duracionMin} onChange={(e) => setAjuste(tipoEditado, a.id, { duracionMin: num(e.target.value, 10, 300, 60) })} className={`${inputBase} mt-1 py-1`} />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+          <p className="text-xs text-gray-500">Cada tipo empieza con la configuración general del área; cambia solo lo que sea distinto. Al generar, cada tipo usa la suya.</p>
+        </div>
+      )}
+
       {!soloLectura && (
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="font-medium text-gray-900">Cuántos tipos</span>
-            <input type="number" min={1} max={10} value={n} onChange={(e) => setN(num(e.target.value, 1, 10, 3))} className={`${inputBase} mt-1 w-24`} />
-          </label>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="button" className={botonPrimario} onClick={generar} disabled={!activas.length}>
             <Layers size={15} /> {tipos.length ? "Volver a generar" : "Generar tipos"}
           </button>
@@ -264,7 +347,7 @@ function TiposExamen({ c, banco, soloLectura, onCambio }: { c: ConfigExamen; ban
             <button
               type="button"
               className="text-sm text-red-700 hover:underline"
-              onClick={() => window.confirm("¿Quitar los tipos? Los aspirantes sin iniciar recibirán preguntas al azar.") && onCambio(undefined)}
+              onClick={() => window.confirm("¿Quitar los tipos? Los aspirantes sin iniciar recibirán preguntas al azar.") && onCambio({ versiones: undefined })}
             >
               Quitar tipos
             </button>
@@ -297,6 +380,8 @@ function TiposExamen({ c, banco, soloLectura, onCambio }: { c: ConfigExamen; ban
   );
 }
 
+const LETRAS_TIPO = "ABCDEFGHIJ";
+
 function FilaTipo({ t, c, banco, activas, abierto, onAbrir }: { t: VersionExamen; c: ConfigExamen; banco: Pregunta[]; activas: AreaEvalId[]; abierto: boolean; onAbrir: () => void }) {
   return (
     <>
@@ -307,6 +392,11 @@ function FilaTipo({ t, c, banco, activas, abierto, onAbrir }: { t: VersionExamen
           return (
             <td key={a} className="px-3 py-2 tabular-nums text-gray-700">
               {items.length} preguntas · {items.reduce((s, x) => s + x.valor, 0)} pts
+              {t.ajustes?.[a] && (
+                <span className="block text-xs text-gray-500">
+                  Vale {t.ajustes[a]!.valor} · {t.ajustes[a]!.duracionMin} min
+                </span>
+              )}
             </td>
           );
         })}

@@ -20,7 +20,8 @@ import {
   iniciarIntento,
   registrarIncidente,
   responder,
-  resumenArea,
+  areaDeTipo,
+  preguntasDelExamen,
   terminarIntento,
   useExamen,
   type ConfigExamen,
@@ -96,7 +97,7 @@ export function PresentarExamen() {
   if (elegida) {
     const i = intentos[claveIntento(id, elegida)];
     if (i?.terminadoEl) return <Final intento={i} config={config} onVolver={() => setElegida(null)} />;
-    return <Instrucciones area={elegida} config={config} banco={banco} id={id} onVolver={() => setElegida(null)} />;
+    return <Instrucciones area={elegida} config={config} banco={banco} id={id} tipo={estado.habilitados[id]?.versiones?.[elegida]} onVolver={() => setElegida(null)} />;
   }
   return <Lista areas={areas} intentos={intentos} config={config} banco={banco} id={id} tipos={estado.habilitados[id]?.versiones} onElegir={setElegida} />;
 }
@@ -143,10 +144,12 @@ function Lista({
       <h1 className="text-xl font-semibold text-gray-900">{config.titulo}</h1>
       <p className="text-sm text-gray-600">Cada área es un examen aparte, con su propio horario. Solo puedes presentar un examen a la vez y cada uno una sola vez.</p>
       {areas.map((a) => {
-        const ca = config.areas[a];
         const i = intentos[claveIntento(id, a)];
+        const tipo = i?.version ?? tipos?.[a];
+        // Horario general del área; preguntas, valor y duración del tipo que le tocó (si tiene configuración propia)
+        const ca = areaDeTipo(config, a, tipo);
         const v = estadoVentana(ca);
-        const { preguntas } = resumenArea(config, a, REMOTO ? undefined : banco);
+        const preguntas = preguntasDelExamen(config, a, REMOTO ? undefined : banco, tipo);
         return (
           <section key={a} className="rounded-xl border border-gray-200 bg-white p-5">
             <p className="flex items-center gap-2 font-semibold text-gray-900">
@@ -184,13 +187,13 @@ function Lista({
   );
 }
 
-function Instrucciones({ area, config, banco, id, onVolver }: { area: AreaEvalId; config: ConfigExamen; banco: Pregunta[]; id: string; onVolver: () => void }) {
+function Instrucciones({ area, config, banco, id, tipo, onVolver }: { area: AreaEvalId; config: ConfigExamen; banco: Pregunta[]; id: string; tipo?: string; onVolver: () => void }) {
   const [acepto, setAcepto] = useState(false);
   const [error, setError] = useState("");
-  const ca = config.areas[area];
+  const ca = areaDeTipo(config, area, tipo);
   const ventana = estadoVentana(ca);
   const r = config.restricciones;
-  const { preguntas } = resumenArea(config, area, REMOTO ? undefined : banco);
+  const preguntas = preguntasDelExamen(config, area, REMOTO ? undefined : banco, tipo);
   const iniciar = async () => {
     setError("");
     try {

@@ -13,6 +13,7 @@ import {
   calificar,
   cantidadesReales,
   deEnum,
+  areaDeTipo,
   examenDeVersion,
   generarExamen,
   paraAspirante,
@@ -257,11 +258,12 @@ export class ExamenService {
 
   // ---------- Calificación y cierre ----------
 
-  private async terminar(e: { id: string; preguntas: Prisma.JsonValue; respuestas: Prisma.JsonValue; area: string; terminadoEn: Date | null }, cuando = new Date()) {
+  private async terminar(e: { id: string; preguntas: Prisma.JsonValue; respuestas: Prisma.JsonValue; area: string; version?: string | null; terminadoEn: Date | null }, cuando = new Date()) {
     if (e.terminadoEn) return;
     const c = await this.config();
     const items = (e.preguntas ?? []) as unknown as ItemServidor[];
-    const r = calificar(items, (e.respuestas ?? {}) as Record<string, Respuesta>, c.relacionarParcial, c.areas[deEnum(e.area)].valor);
+    // Vale lo que vale su tipo de examen (si tiene configuración propia) o lo del área
+    const r = calificar(items, (e.respuestas ?? {}) as Record<string, Respuesta>, c.relacionarParcial, areaDeTipo(c, deEnum(e.area), e.version).valor);
     await this.prisma.examenAspirante.updateMany({ where: { id: e.id, terminadoEn: null }, data: { terminadoEn: cuando, ...r } });
   }
 
@@ -329,10 +331,12 @@ export class ExamenService {
           const cantidades = tipo
             ? (Object.fromEntries(NIVELES.map((n) => [n, (tipo.areas[a] ?? []).filter((x) => banco.find((b) => b.id === x.id)?.nivel === n).length])) as Record<NivelExamen, number>)
             : cantidadesReales(c, a, banco);
-          return [a, { ...c.areas[a], activa: c.areas[a].activa && areas.includes(a), cantidades }];
+          return [a, { ...areaDeTipo(c, a, tipo?.id), activa: c.areas[a].activa && areas.includes(a), cantidades }];
         }),
       ),
+      // Sin los tipos ni su configuración (las parejas de "relacionar aleatoriamente" llevan respuestas)
       versiones: undefined,
+      configTipos: undefined,
     };
     const versiones = Object.fromEntries(examenes.filter((e) => e.version).map((e) => [deEnum(e.area), e.version]));
     const a = p.aspirante;
@@ -360,7 +364,8 @@ export class ExamenService {
     const { p, e } = await this.miExamen(u, area);
     if (e.inicioEn) return this.portal(u);
     const c = await this.config();
-    const ca = c.areas[area];
+    // Horario del área; duración del tipo asignado si tiene configuración propia
+    const ca = areaDeTipo(c, area, e.version);
     if (!ca.activa) throw new ForbiddenException('Este examen no se presenta en línea');
     const ahora = new Date();
     if (ahora < deLocal(ca.inicio)) throw new ForbiddenException('El examen aún no abre');

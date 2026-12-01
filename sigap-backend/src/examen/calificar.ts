@@ -54,6 +54,8 @@ export type ConfigArea = { activa: boolean; inicio: string; fin: string; duracio
 export type VersionExamen = {
   id: string;
   generadoEl?: string;
+  /** Preguntas por nivel, valor y duración propios del tipo (si no usa la configuración general) */
+  ajustes?: Partial<Record<AreaFront, { cantidades: Record<NivelExamen, number>; valor: number; duracionMin: number }>>;
   areas: Partial<Record<AreaFront, { id: string; valores?: Record<string, number>; pares?: Par[] }[]>>;
 };
 export type ConfigExamen = {
@@ -78,6 +80,12 @@ export type ItemServidor = {
 };
 
 export const APROBATORIO = 0.8;
+
+/** Configuración del área para quien presenta un tipo: horario general; valor y duración del tipo si los tiene. */
+export function areaDeTipo(c: ConfigExamen, area: AreaFront, tipo?: string | null): ConfigArea {
+  const aj = tipo ? c.versiones?.find((v) => v.id === tipo)?.ajustes?.[area] : undefined;
+  return aj ? { ...c.areas[area], ...aj } : c.areas[area];
+}
 export const PESOS_INICIALES: Record<NivelExamen, number> = { recordar: 1, comprender: 2, aplicar: 3, analizar: 4 };
 
 export function barajar<T>(xs: T[]): T[] {
