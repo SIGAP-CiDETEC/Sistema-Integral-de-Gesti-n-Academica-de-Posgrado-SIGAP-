@@ -199,11 +199,6 @@ function Formulario({ inicial, banco, soloLectura }: { inicial: ConfigExamen; ba
             </li>
           ))}
         </ul>
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-          Ningún sitio web puede impedir por completo una captura de pantalla o una foto con el celular. Estas medidas la dificultan, la registran y permiten rastrear de quién
-          salió una imagen filtrada. Para un bloqueo total se puede exigir Safe Exam Browser.
-        </p>
       </Tarjeta>
 
       {!!faltan.length && (
