@@ -13,11 +13,13 @@ import {
   calificar,
   cantidadesReales,
   deEnum,
+  examenDeVersion,
   generarExamen,
   paraAspirante,
   type AreaFront,
   type ConfigExamen,
   type ItemServidor,
+  type NivelExamen,
   type Pregunta,
   type Respuesta,
 } from './calificar';
@@ -140,6 +142,7 @@ export class ExamenService {
       area: deEnum(e.area),
       habilitadoEl: e.habilitadoEn.toISOString(),
       habilitadoPor: e.habilitadoPor,
+      version: e.version ?? undefined,
       inicioEl: e.inicioEn?.toISOString(),
       limiteEl: e.limiteEn?.toISOString(),
       terminadoEl: e.terminadoEn?.toISOString(),
@@ -178,6 +181,17 @@ export class ExamenService {
       await this.prisma.examenAspirante.delete({ where: { id: e.id } });
       await this.adm.bitacora(folio, u.nombre, `Quitó el examen en línea de ${nombreArea}`);
     }
+    return this.aplicacion();
+  }
+
+  /** Asigna (o quita) el tipo de examen de un aspirante en un área, antes de que lo inicie. */
+  async asignarVersion(folio: string, area: AreaFront, version: string | null, u: UsuarioSesion) {
+    const { e } = await this.examenDe(folio, area);
+    if (!e) throw new NotFoundException('Primero habilita el examen de este aspirante');
+    if (e.inicioEn) throw new ConflictException('El aspirante ya inició este examen; su tipo ya no se puede cambiar');
+    if (version && !(await this.config()).versiones?.some((v) => v.id === version)) throw new BadRequestException('Ese tipo de examen no existe; genéralo y guarda la configuración');
+    await this.prisma.examenAspirante.update({ where: { id: e.id }, data: { version: version || null } });
+    await this.adm.bitacora(folio, u.nombre, `${version ? `Asignó el tipo ${version}` : 'Quitó el tipo'} del examen en línea de ${area === 'matematicas' ? 'Matemáticas' : 'Programación'}`);
     return this.aplicacion();
   }
 
@@ -252,6 +266,7 @@ export class ExamenService {
       intentos[`${p.folio}|${area}`] = {
         aspirante: p.folio,
         area,
+        version: e.version ?? undefined,
         preguntas: enCurso ? vistos.map((v) => v.item) : [],
         respuestas: enCurso ? e.respuestas : {},
         inicioEl: e.inicioEn.toISOString(),
@@ -266,8 +281,19 @@ export class ExamenService {
     // Configuración visible: horarios y cantidad real de preguntas (sin las de otras áreas)
     const config = {
       ...c,
-      areas: Object.fromEntries(AREAS_FRONT.map((a) => [a, { ...c.areas[a], activa: c.areas[a].activa && areas.includes(a), cantidades: cantidadesReales(c, a, banco) }])),
+      areas: Object.fromEntries(
+        AREAS_FRONT.map((a) => {
+          const tipo = c.versiones?.find((v) => v.id === examenes.find((e) => deEnum(e.area) === a)?.version);
+          // Con tipo asignado, la cantidad es la de su tipo
+          const cantidades = tipo
+            ? (Object.fromEntries(NIVELES.map((n) => [n, (tipo.areas[a] ?? []).filter((x) => banco.find((b) => b.id === x.id)?.nivel === n).length])) as Record<NivelExamen, number>)
+            : cantidadesReales(c, a, banco);
+          return [a, { ...c.areas[a], activa: c.areas[a].activa && areas.includes(a), cantidades }];
+        }),
+      ),
+      versiones: undefined,
     };
+    const versiones = Object.fromEntries(examenes.filter((e) => e.version).map((e) => [deEnum(e.area), e.version]));
     const a = p.aspirante;
     return {
       yo: p.folio,
@@ -275,7 +301,7 @@ export class ExamenService {
       convocatoria: /^B/i.test(p.convocatoria.clave) ? 'B' : 'A',
       ahora: new Date().toISOString(),
       config,
-      habilitados: areas.length ? { [p.folio]: { areas, el: '', por: '' } } : {},
+      habilitados: areas.length ? { [p.folio]: { areas, el: '', por: '', versiones } } : {},
       intentos,
       banco: preguntas,
     };
@@ -300,7 +326,10 @@ export class ExamenService {
     if (ahora > deLocal(ca.fin)) throw new ForbiddenException('El periodo para presentar el examen terminó');
     const otro = await this.prisma.examenAspirante.findFirst({ where: { postulacionId: p.id, inicioEn: { not: null }, terminadoEn: null, limiteEn: { gt: ahora } } });
     if (otro) throw new ConflictException(`Primero termina tu examen de ${otro.area === 'MATEMATICAS' ? 'Matemáticas' : 'Programación'}`);
-    const items = generarExamen(c, area, (await this.banco()).filter((x) => x.activa));
+    const banco = await this.banco();
+    const tipo = e.version ? c.versiones?.find((v) => v.id === e.version) : undefined;
+    // Con tipo asignado, sus preguntas fijas (aunque alguna se haya desactivado después); sin tipo, al azar
+    const items = tipo ? examenDeVersion(c, area, tipo, banco) : generarExamen(c, area, banco.filter((x) => x.activa));
     if (!items.length) throw new ConflictException('El examen todavía no tiene preguntas. Avisa al Departamento de Posgrado.');
     const limite = new Date(Math.min(ahora.getTime() + ca.duracionMin * 60_000, deLocal(ca.fin).getTime()));
     // Solo uno gana si llegan dos clics a la vez

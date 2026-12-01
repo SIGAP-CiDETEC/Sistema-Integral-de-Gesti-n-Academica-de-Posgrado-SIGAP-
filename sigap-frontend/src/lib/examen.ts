@@ -150,6 +150,15 @@ export type ConfigExamen = {
   /** El aspirante ve su calificación al terminar */
   mostrarCalificacion: boolean;
   restricciones: Restricciones;
+  /** Tipos de examen (A, B, C…): versiones fijas; a cada aspirante se le asigna una. Sin tipo, sus preguntas salen al azar. */
+  versiones?: VersionExamen[];
+};
+
+/** Un tipo de examen: las mismas preguntas (y los mismos números en las calculadas) para todos los que lo presentan. */
+export type VersionExamen = {
+  id: string;
+  generadoEl: string;
+  areas: Partial<Record<AreaEvalId, Omit<ItemIntento, "valor" | "derechas">[]>>;
 };
 
 export type Incidente = { tipo: "salio-ventana" | "salio-pantalla-completa" | "copiar" | "clic-derecho" | "captura" | "imprimir"; el: string };
@@ -169,6 +178,8 @@ export type ItemIntento = {
 export type Intento = {
   aspirante: string;
   area: AreaEvalId;
+  /** Tipo de examen que presentó (A, B, C…); sin tipo, sus preguntas salieron al azar */
+  version?: string;
   /** Preguntas que le tocaron, con su valor al momento de generar el examen */
   preguntas: ItemIntento[];
   respuestas: Record<string, Respuesta>;
@@ -187,7 +198,13 @@ export type Intento = {
   /** Posgrado ya registró la calificación en Calificaciones */
   registradoEl?: string;
 };
-export type Habilitado = { areas: AreaEvalId[]; el: string; por: string };
+export type Habilitado = {
+  areas: AreaEvalId[];
+  el: string;
+  por: string;
+  /** Tipo de examen asignado en cada área (sin tipo: preguntas al azar) */
+  versiones?: Partial<Record<AreaEvalId, string>>;
+};
 
 type Estado = {
   banco: Pregunta[];
@@ -319,6 +336,7 @@ function desdeAplicacion(filas: FilaAplicacion[]) {
   for (const f of filas) {
     const h = (habilitados[f.aspirante] ??= { areas: [], el: f.habilitadoEl, por: f.habilitadoPor });
     h.areas.push(f.area);
+    if (f.version) h.versiones = { ...h.versiones, [f.area]: f.version };
     if (f.inicioEl) intentos[claveIntento(f.aspirante, f.area)] = { ...f, inicioEl: f.inicioEl, limiteEl: f.limiteEl ?? f.inicioEl, respuestas: {} };
   }
   cambiarRemoto((e) => ({ ...e, habilitados, intentos }));
@@ -539,6 +557,61 @@ function barajar<T>(xs: T[]): T[] {
 }
 export { barajar };
 
+/** Examen al azar de un área: las preguntas de cada nivel, repartidas entre temas, en orden al azar. */
+function generarAlAzar(banco: Pregunta[], area: AreaEvalId, cantidades: Record<NivelExamen, number>, pesos: ConfigExamen["pesos"], evitar = new Set<string>()): ItemIntento[] {
+  const elegidas: Pregunta[] = [];
+  for (const n of NIVELES) {
+    const todas = disponibles(banco, area, n);
+    // Primero las que no salieron en otro tipo; si no alcanzan, se repiten
+    const nuevas = elegirRepartidas(todas.filter((p) => !evitar.has(p.id)), cantidades[n]);
+    const faltan = cantidades[n] - nuevas.length;
+    elegidas.push(...nuevas, ...(faltan > 0 ? elegirRepartidas(todas.filter((p) => !nuevas.includes(p)), faltan) : []));
+  }
+  return barajar(elegidas).map((p) => generarItem(p, banco, valorPregunta(p, pesos)));
+}
+
+const LETRAS = "ABCDEFGHIJ";
+/** Genera n tipos de examen (A, B, C…) con la configuración actual, procurando que no repitan preguntas entre sí. */
+export function generarVersiones(config: ConfigExamen, banco: Pregunta[], n: number): VersionExamen[] {
+  const usadas: Record<AreaEvalId, Set<string>> = { matematicas: new Set(), programacion: new Set() };
+  return Array.from({ length: Math.max(1, Math.min(10, n)) }, (_, k) => {
+    const areas: VersionExamen["areas"] = {};
+    for (const a of AREAS_EXAMEN) {
+      if (!config.areas[a].activa) continue;
+      const items = generarAlAzar(banco, a, config.areas[a].cantidades, config.pesos, usadas[a]);
+      items.forEach((x) => usadas[a].add(x.id));
+      areas[a] = items.map((x) => ({ id: x.id, ...(x.valores ? { valores: x.valores } : {}), ...(x.pares ? { pares: x.pares } : {}) }));
+    }
+    return { id: LETRAS[k], generadoEl: new Date().toISOString(), areas };
+  });
+}
+
+/** Preguntas de un tipo de examen (con el valor que hoy tiene cada una); se omiten las que ya no existen en el banco. */
+export function itemsDeVersion(v: VersionExamen, area: AreaEvalId, banco: Pregunta[], pesos: ConfigExamen["pesos"]): ItemIntento[] {
+  return (v.areas[area] ?? []).flatMap((x) => {
+    const p = banco.find((b) => b.id === x.id);
+    return p ? [{ ...x, valor: valorPregunta(p, pesos) }] : [];
+  });
+}
+
+/** Asigna (o quita, con null) el tipo de examen de un aspirante en un área. */
+export function asignarVersion(id: string, area: AreaEvalId, version: string | null) {
+  if (REMOTO) {
+    api<FilaAplicacion[]>("/examen/version", { cuerpo: { folio: id, area, version } })
+      .then(desdeAplicacion)
+      .catch(avisarError);
+    return;
+  }
+  escribir((e) => {
+    const h = e.habilitados[id];
+    if (!h || e.intentos[claveIntento(id, area)]) return e;
+    const versiones = { ...h.versiones };
+    if (version) versiones[area] = version;
+    else delete versiones[area];
+    return { ...e, habilitados: { ...e.habilitados, [id]: { ...h, versiones } } };
+  });
+}
+
 /** Elige n preguntas al azar repartidas entre los temas (para que no salgan todas del mismo). */
 function elegirRepartidas(ps: Pregunta[], n: number): Pregunta[] {
   const porTema = new Map<string, Pregunta[]>();
@@ -570,15 +643,16 @@ export async function iniciarIntento(id: string, area: AreaEvalId): Promise<void
   if (otro) throw new Error(`Primero termina tu examen de ${otro.area === "matematicas" ? "Matemáticas" : "Programación"}.`);
   const ca = e.config.areas[area];
   if (estadoVentana(ca) !== "abierta") throw new Error("El examen no está abierto en este momento.");
-  const elegidas: Pregunta[] = [];
-  for (const n of NIVELES) elegidas.push(...elegirRepartidas(disponibles(e.banco, area, n), ca.cantidades[n]));
-  if (!elegidas.length) throw new Error(`El examen todavía no tiene preguntas de ${area === "matematicas" ? "Matemáticas" : "Programación"}. Avisa al Departamento de Posgrado.`);
+  const tipo = e.config.versiones?.find((v) => v.id === e.habilitados[id]?.versiones?.[area]);
+  const items = tipo ? itemsDeVersion(tipo, area, e.banco, e.config.pesos) : generarAlAzar(e.banco, area, ca.cantidades, e.config.pesos);
+  if (!items.length) throw new Error(`El examen todavía no tiene preguntas de ${area === "matematicas" ? "Matemáticas" : "Programación"}. Avisa al Departamento de Posgrado.`);
   const inicio = new Date();
   const limite = new Date(Math.min(inicio.getTime() + ca.duracionMin * 60_000, new Date(ca.fin).getTime()));
   const intento: Intento = {
     aspirante: id,
     area,
-    preguntas: barajar(elegidas).map((p) => generarItem(p, e.banco, valorPregunta(p, e.config.pesos))),
+    version: tipo?.id,
+    preguntas: items,
     respuestas: {},
     inicioEl: inicio.toISOString(),
     limiteEl: limite.toISOString(),

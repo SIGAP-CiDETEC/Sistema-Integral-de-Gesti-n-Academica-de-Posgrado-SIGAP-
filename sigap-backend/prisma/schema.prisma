@@ -796,6 +796,8 @@ model ExamenAspirante {
   area                  AreaEvaluacion
   habilitadoEn          DateTime        @default(now())
   habilitadoPor         String
+  /// Tipo de examen asignado (A, B, C…); sin tipo, las preguntas salen al azar
+  version               String?
   inicioEn              DateTime?
   limiteEn              DateTime?
   terminadoEn           DateTime?

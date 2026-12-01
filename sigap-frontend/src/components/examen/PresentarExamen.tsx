@@ -98,7 +98,7 @@ export function PresentarExamen() {
     if (i?.terminadoEl) return <Final intento={i} config={config} onVolver={() => setElegida(null)} />;
     return <Instrucciones area={elegida} config={config} banco={banco} id={id} onVolver={() => setElegida(null)} />;
   }
-  return <Lista areas={areas} intentos={intentos} config={config} banco={banco} id={id} onElegir={setElegida} />;
+  return <Lista areas={areas} intentos={intentos} config={config} banco={banco} id={id} tipos={estado.habilitados[id]?.versiones} onElegir={setElegida} />;
 }
 
 function Marco({ children, onVolver }: { children: React.ReactNode; onVolver?: () => void }) {
@@ -119,7 +119,24 @@ function Marco({ children, onVolver }: { children: React.ReactNode; onVolver?: (
 }
 
 /** Los exámenes del aspirante (uno por área) con su horario y estado. */
-function Lista({ areas, intentos, config, banco, id, onElegir }: { areas: AreaEvalId[]; intentos: Record<string, Intento>; config: ConfigExamen; banco: Pregunta[]; id: string; onElegir: (a: AreaEvalId) => void }) {
+function Lista({
+  areas,
+  intentos,
+  config,
+  banco,
+  id,
+  tipos,
+  onElegir,
+}: {
+  areas: AreaEvalId[];
+  intentos: Record<string, Intento>;
+  config: ConfigExamen;
+  banco: Pregunta[];
+  id: string;
+  /** Tipo de examen asignado en cada área (A, B, C…) */
+  tipos?: Partial<Record<AreaEvalId, string>>;
+  onElegir: (a: AreaEvalId) => void;
+}) {
   const leyenda = usePublicacion();
   return (
     <Marco>
@@ -134,6 +151,7 @@ function Lista({ areas, intentos, config, banco, id, onElegir }: { areas: AreaEv
           <section key={a} className="rounded-xl border border-gray-200 bg-white p-5">
             <p className="flex items-center gap-2 font-semibold text-gray-900">
               <FileQuestion size={17} className="text-primary" /> Examen de {nombreArea(a)}
+              {(i?.version ?? tipos?.[a]) && <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">Tipo {i?.version ?? tipos?.[a]}</span>}
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-700">
               <CalendarDays size={14} /> {fechaHora(ca.inicio)} a {hora(ca.fin)}

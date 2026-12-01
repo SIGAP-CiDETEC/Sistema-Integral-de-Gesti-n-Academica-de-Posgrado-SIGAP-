@@ -1,11 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Save } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Layers, Save } from "lucide-react";
 import { Tarjeta, botonPrimario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
-import { APROBATORIO, NIVELES, NOMBRE_NIVEL, disponibles, guardarConfig, resumenArea, useExamen, type ConfigArea, type ConfigExamen, type NivelExamen, type Restricciones } from "@/lib/examen";
+import {
+  APROBATORIO,
+  NIVELES,
+  NOMBRE_NIVEL,
+  disponibles,
+  generarVersiones,
+  guardarConfig,
+  itemsDeVersion,
+  resumenArea,
+  useExamen,
+  type ConfigArea,
+  type ConfigExamen,
+  type NivelExamen,
+  type Pregunta,
+  type Restricciones,
+  type VersionExamen,
+} from "@/lib/examen";
+import { textoPlano } from "./Contenido";
 import { AREAS_EVAL, type AreaEvalId } from "@/lib/posgrado/datos";
 
 const RESTRICCIONES: { id: keyof Restricciones; t: string; d: string }[] = [
@@ -185,6 +202,8 @@ function Formulario({ inicial, banco, soloLectura }: { inicial: ConfigExamen; ba
         );
       })}
 
+      <TiposExamen c={c} banco={banco} soloLectura={soloLectura} onCambio={(versiones) => set("versiones", versiones)} />
+
       <Tarjeta titulo="Restricciones al presentar">
         <ul className="grid gap-3 sm:grid-cols-2">
           {RESTRICCIONES.map((r) => (
@@ -212,5 +231,122 @@ function Formulario({ inicial, banco, soloLectura }: { inicial: ConfigExamen; ba
         </button>
       )}
     </fieldset>
+  );
+}
+
+/** Tipos de examen (A, B, C…): versiones fijas generadas con la configuración; en Aplicación se asigna una a cada aspirante. */
+function TiposExamen({ c, banco, soloLectura, onCambio }: { c: ConfigExamen; banco: Pregunta[]; soloLectura: boolean; onCambio: (v: VersionExamen[] | undefined) => void }) {
+  const tipos = c.versiones ?? [];
+  const [n, setN] = useState(Math.max(tipos.length, 3));
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const activas = AREAS_EVAL.filter((a) => c.areas[a.id].activa);
+  const generar = () => {
+    if (tipos.length && !window.confirm("¿Generar los tipos de nuevo? Cambian sus preguntas; quienes ya iniciaron su examen conservan las que les tocaron.")) return;
+    onCambio(generarVersiones(c, banco, n));
+    notificar("Tipos generados. Guarda la configuración para conservarlos.", "exito");
+  };
+  return (
+    <Tarjeta titulo={`Tipos de examen${tipos.length ? ` · ${tipos.map((t) => t.id).join(", ")}` : ""}`}>
+      <p className="text-sm text-gray-600">
+        Genera versiones fijas del examen (Tipo A, B, C…): todos los que presentan el mismo tipo reciben las mismas preguntas, con las opciones revueltas. En Aplicación eliges el tipo
+        de cada aspirante; quien no tenga tipo recibe preguntas al azar. Los tipos se arman con las preguntas por nivel de arriba y procuran no repetir preguntas entre sí.
+      </p>
+      {!soloLectura && (
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            <span className="font-medium text-gray-900">Cuántos tipos</span>
+            <input type="number" min={1} max={10} value={n} onChange={(e) => setN(num(e.target.value, 1, 10, 3))} className={`${inputBase} mt-1 w-24`} />
+          </label>
+          <button type="button" className={botonPrimario} onClick={generar} disabled={!activas.length}>
+            <Layers size={15} /> {tipos.length ? "Volver a generar" : "Generar tipos"}
+          </button>
+          {tipos.length > 0 && (
+            <button
+              type="button"
+              className="text-sm text-red-700 hover:underline"
+              onClick={() => window.confirm("¿Quitar los tipos? Los aspirantes sin iniciar recibirán preguntas al azar.") && onCambio(undefined)}
+            >
+              Quitar tipos
+            </button>
+          )}
+        </div>
+      )}
+      {tipos.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-gray-500">
+              <tr>
+                <th className="py-2 pr-3 font-medium">Tipo</th>
+                {activas.map((a) => (
+                  <th key={a.id} className="px-3 py-2 font-medium">
+                    {a.nombre}
+                  </th>
+                ))}
+                <th className="py-2 pl-3 text-right font-medium">Preguntas</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {tipos.map((t) => (
+                <FilaTipo key={t.id} t={t} c={c} banco={banco} activas={activas.map((a) => a.id)} abierto={abierto === t.id} onAbrir={() => setAbierto(abierto === t.id ? null : t.id)} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Tarjeta>
+  );
+}
+
+function FilaTipo({ t, c, banco, activas, abierto, onAbrir }: { t: VersionExamen; c: ConfigExamen; banco: Pregunta[]; activas: AreaEvalId[]; abierto: boolean; onAbrir: () => void }) {
+  return (
+    <>
+      <tr>
+        <td className="py-2 pr-3 font-semibold text-gray-900">Tipo {t.id}</td>
+        {activas.map((a) => {
+          const items = itemsDeVersion(t, a, banco, c.pesos);
+          return (
+            <td key={a} className="px-3 py-2 tabular-nums text-gray-700">
+              {items.length} preguntas · {items.reduce((s, x) => s + x.valor, 0)} pts
+            </td>
+          );
+        })}
+        <td className="py-2 pl-3 text-right">
+          {/* No es <button> para que también funcione en la consulta (el formulario deshabilitado no lo bloquea) */}
+          <span role="button" tabIndex={0} onClick={onAbrir} onKeyDown={(e) => e.key === "Enter" && onAbrir()} className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary">
+            {abierto ? <ChevronDown size={13} /> : <ChevronRight size={13} />} {abierto ? "Ocultar" : "Ver"}
+          </span>
+        </td>
+      </tr>
+      {abierto && (
+        <tr>
+          <td colSpan={activas.length + 2} className="bg-gray-50 px-3 py-3">
+            {activas.map((a) => (
+              <div key={a} className="mb-3 last:mb-0">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{AREAS_EVAL.find((x) => x.id === a)?.nombre}</p>
+                <ol className="list-decimal space-y-0.5 pl-5 text-xs text-gray-700">
+                  {(t.areas[a] ?? []).map((x) => {
+                    const p = banco.find((b) => b.id === x.id);
+                    return (
+                      <li key={x.id}>
+                        {p ? (
+                          <>
+                            <span className="text-gray-500">
+                              {NOMBRE_NIVEL[p.nivel]} · {p.tema} ·{" "}
+                            </span>
+                            {textoPlano(p.enunciado).slice(0, 110)}
+                          </>
+                        ) : (
+                          <span className="text-red-700">Pregunta eliminada del banco (no saldrá)</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

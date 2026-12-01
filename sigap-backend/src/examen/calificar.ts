@@ -50,7 +50,14 @@ export type Pregunta = {
 };
 
 export type ConfigArea = { activa: boolean; inicio: string; fin: string; duracionMin: number; cantidades: Record<NivelExamen, number>; valor: number };
+/** Tipo de examen (A, B, C…): las mismas preguntas para todos los que lo presentan. Lo genera Posgrado en el front. */
+export type VersionExamen = {
+  id: string;
+  generadoEl?: string;
+  areas: Partial<Record<AreaFront, { id: string; valores?: Record<string, number>; pares?: Par[] }[]>>;
+};
 export type ConfigExamen = {
+  versiones?: VersionExamen[];
   titulo: string;
   pesos: Record<NivelExamen, number>;
   areas: Record<AreaFront, ConfigArea>;
@@ -127,6 +134,21 @@ export function generarExamen(c: ConfigExamen, area: AreaFront, banco: Pregunta[
     if (pares) item.derechas = pares.map((x) => ({ id: token(), texto: x.derecha, par: x.id }));
     return item;
   });
+}
+
+/** Preguntas de un tipo de examen para un aspirante: copia de cada pregunta, su valor actual y el orden al azar. */
+export function examenDeVersion(c: ConfigExamen, area: AreaFront, v: VersionExamen, banco: Pregunta[]): ItemServidor[] {
+  const items = (v.areas[area] ?? []).flatMap((x) => {
+    const p = banco.find((b) => b.id === x.id);
+    if (!p) return [];
+    const item: ItemServidor = { id: p.id, valor: valorPregunta(p, c.pesos), pregunta: p };
+    if (x.valores) item.valores = x.valores;
+    if (p.tipo === 'aleatoria' && x.pares) item.pares = x.pares;
+    const pares = p.tipo === 'aleatoria' ? item.pares : p.tipo === 'relacionar' ? p.pares : undefined;
+    if (pares) item.derechas = pares.map((y) => ({ id: token(), texto: y.derecha, par: y.id }));
+    return [item];
+  });
+  return barajar(items);
 }
 
 const normalizar = (s: string) =>

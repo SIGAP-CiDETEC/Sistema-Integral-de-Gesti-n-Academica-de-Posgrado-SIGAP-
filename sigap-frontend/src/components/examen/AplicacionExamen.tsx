@@ -1,11 +1,11 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { CheckCircle2, ClipboardCheck, RotateCcw, ShieldAlert, UserCheck, UserX } from "lucide-react";
-import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario } from "@/components/posgrado/ui";
+import { CheckCircle2, ClipboardCheck, RotateCcw, ShieldAlert, Shuffle, UserCheck, UserX } from "lucide-react";
+import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
-import { REMOTO, aprobado, claveIntento, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, useExamen, type Incidente, type Intento } from "@/lib/examen";
+import { REMOTO, aprobado, asignarVersion, claveIntento, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, useExamen, type Incidente, type Intento } from "@/lib/examen";
 import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId } from "@/lib/posgrado/datos";
 import { capturasExamen } from "@/lib/profesor";
 import { useSesion } from "@/lib/sesion";
@@ -34,7 +34,10 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
   const { habilitados, intentos, config, cargado: listo } = useExamen();
   const { sesion } = useSesion();
   const [verIncidentes, setVerIncidentes] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [tipoMasivo, setTipoMasivo] = useState("");
   if (!cargado || !listo) return null;
+  const tipos = (config.versiones ?? []).map((v) => v.id);
 
   // Un renglón por aspirante y área que presenta en línea (examen completo o áreas no acreditadas en el propedéutico)
   const filas = capturasExamen(aspirantes)
@@ -42,6 +45,29 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
     .sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, "es") || x.area.localeCompare(y.area));
   const por = sesion?.nombre ?? "Posgrado";
   const estaHabilitado = (id: string, area: AreaEvalId) => !!habilitados[id]?.areas.includes(area);
+
+  // Tipo de examen: solo a quien está habilitado y aún no inicia
+  const puedeTipo = (f: (typeof filas)[number]) => estaHabilitado(f.a.id, f.area) && !intentos[claveIntento(f.a.id, f.area)];
+  const tipoDe = (f: (typeof filas)[number]) => habilitados[f.a.id]?.versiones?.[f.area] ?? "";
+  const ponerTipo = (f: (typeof filas)[number], v: string) => {
+    asignarVersion(f.a.id, f.area, v || null);
+    if (!REMOTO) registrarEnBitacora(`${v ? `Asignó el tipo ${v}` : "Quitó el tipo"} del examen en línea de ${nombreArea(f.area)} a ${f.a.nombre} (${f.a.id})`);
+  };
+  const seleccionables = filas.filter(puedeTipo);
+  const elegidas = seleccionables.filter((f) => sel.has(claveIntento(f.a.id, f.area)));
+  const asignarMasivo = () => {
+    elegidas.forEach((f) => ponerTipo(f, tipoMasivo));
+    notificar(`${tipoMasivo ? `Tipo ${tipoMasivo}` : "Preguntas al azar"} para ${elegidas.length} examen(es).`, "exito");
+    setSel(new Set());
+  };
+  /** Reparte A, B, C… en orden por aspirante (el mismo tipo en sus dos áreas), entre los seleccionados o todos los habilitados sin iniciar. */
+  const repartir = () => {
+    const lista = elegidas.length ? elegidas : seleccionables;
+    const orden = [...new Set(lista.map((f) => f.a.id))];
+    lista.forEach((f) => ponerTipo(f, tipos[orden.indexOf(f.a.id) % tipos.length]));
+    notificar(`Tipos ${tipos.join(", ")} repartidos entre ${orden.length} aspirante(s).`, "exito");
+    setSel(new Set());
+  };
 
   const cambiar = (id: string, nombre: string, area: AreaEvalId, si: boolean) => {
     habilitarArea(id, area, si, por);
@@ -92,6 +118,27 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
           ) : undefined
         }
       >
+        {!soloLectura && tipos.length > 0 && filas.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+            <span className="text-gray-700">
+              Tipos de examen: <strong>{tipos.join(", ")}</strong> · {elegidas.length} seleccionado(s)
+            </span>
+            <select value={tipoMasivo} onChange={(e) => setTipoMasivo(e.target.value)} className={`${inputBase} !w-44 py-1`} aria-label="Tipo para los seleccionados">
+              <option value="">Al azar (sin tipo)</option>
+              {tipos.map((t) => (
+                <option key={t} value={t}>
+                  Tipo {t}
+                </option>
+              ))}
+            </select>
+            <button type="button" className={`${botonSecundario} py-1`} disabled={!elegidas.length} onClick={asignarMasivo}>
+              Asignar a los seleccionados
+            </button>
+            <button type="button" className={`${botonSecundario} py-1`} disabled={!seleccionables.length} onClick={repartir} title="A, B, C… en orden">
+              <Shuffle size={14} /> Repartir {tipos.join(", ")} {elegidas.length ? "entre los seleccionados" : "entre todos"}
+            </button>
+          </div>
+        )}
         {!filas.length ? (
           <p className="py-4 text-center text-sm text-gray-500">Nadie tiene examen pendiente (eligieron examen o deben un área del propedéutico).</p>
         ) : (
@@ -99,8 +146,19 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-gray-500">
                 <tr>
+                  {!soloLectura && tipos.length > 0 && (
+                    <th className="w-8 py-2 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Seleccionar todos"
+                        checked={seleccionables.length > 0 && elegidas.length === seleccionables.length}
+                        onChange={(e) => setSel(new Set(e.target.checked ? seleccionables.map((f) => claveIntento(f.a.id, f.area)) : []))}
+                      />
+                    </th>
+                  )}
                   <th className="py-2 pr-3 font-medium">Aspirante</th>
                   <th className="px-3 py-2 font-medium">Examen</th>
+                  {tipos.length > 0 && <th className="px-3 py-2 font-medium">Tipo</th>}
                   <th className="px-3 py-2 font-medium">Estado</th>
                   <th className="px-3 py-2 font-medium">Calificación</th>
                   <th className="px-3 py-2 font-medium">Incidentes</th>
@@ -116,6 +174,22 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                   return (
                     <Fragment key={k}>
                       <tr>
+                        {!soloLectura && tipos.length > 0 && (
+                          <td className="py-2.5 pr-2">
+                            <input
+                              type="checkbox"
+                              aria-label={`Seleccionar a ${f.a.nombre} (${nombreArea(f.area)})`}
+                              disabled={!puedeTipo(f)}
+                              checked={sel.has(k)}
+                              onChange={(e) => {
+                                const n = new Set(sel);
+                                if (e.target.checked) n.add(k);
+                                else n.delete(k);
+                                setSel(n);
+                              }}
+                            />
+                          </td>
+                        )}
                         <td className="py-2.5 pr-3">
                           <span className="block font-medium text-gray-900">{f.a.nombre}</span>
                           <span className="font-mono text-xs text-gray-500">{f.a.id}</span>
@@ -124,6 +198,22 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                           {nombreArea(f.area)}
                           {f.esSegunda && <span className="block text-xs text-gray-500">Área no acreditada</span>}
                         </td>
+                        {tipos.length > 0 && (
+                          <td className="px-3 py-2.5">
+                            {i || soloLectura || !h ? (
+                              <span className="text-gray-700">{(i ? i.version : tipoDe(f)) ? `Tipo ${i ? i.version : tipoDe(f)}` : <span className="text-gray-400">Al azar</span>}</span>
+                            ) : (
+                              <select value={tipoDe(f)} onChange={(e) => ponerTipo(f, e.target.value)} className={`${inputBase} !w-28 py-1`} aria-label={`Tipo de examen de ${f.a.nombre}`}>
+                                <option value="">Al azar</option>
+                                {tipos.map((t) => (
+                                  <option key={t} value={t}>
+                                    Tipo {t}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                        )}
                         <td className="px-3 py-2.5">
                           {h ? <Etiqueta tono={e.tono}>{e.t}</Etiqueta> : <Etiqueta tono="bg-gray-100 text-gray-500">No habilitado</Etiqueta>}
                         </td>
@@ -191,7 +281,7 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                       </tr>
                       {verIncidentes === k && i && (
                         <tr>
-                          <td colSpan={6} className="bg-amber-50/50 px-3 py-3">
+                          <td colSpan={8} className="bg-amber-50/50 px-3 py-3">
                             <p className="mb-1 text-xs font-medium text-amber-900">
                               Incidentes de {f.a.nombre} en {nombreArea(f.area)} (inició {hora(i.inicioEl)}
                               {i.terminadoEl ? `, entregó ${hora(i.terminadoEl)}` : ""}):

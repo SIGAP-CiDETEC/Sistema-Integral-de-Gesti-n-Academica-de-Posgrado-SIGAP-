@@ -21,6 +21,11 @@ class AplicacionDto {
   @IsIn(AREA) area!: AreaFront;
   @IsOptional() @IsBoolean() habilitar?: boolean;
 }
+class VersionDto {
+  @IsString() @Matches(FOLIO) folio!: string;
+  @IsIn(AREA) area!: AreaFront;
+  @IsOptional() @IsString() @Matches(/^[A-J]$/) version?: string | null;
+}
 class RespuestasDto {
   @Allow() respuestas!: Record<string, unknown>;
 }
@@ -75,6 +80,13 @@ export class ExamenController {
   @Areas('POSGRADO')
   habilitar(@Body() d: AplicacionDto, @Req() r: Req_) {
     return this.s.habilitar(d.folio, d.area, d.habilitar !== false, r.usuario);
+  }
+
+  @Post('version')
+  @HttpCode(200)
+  @Areas('POSGRADO')
+  version(@Body() d: VersionDto, @Req() r: Req_) {
+    return this.s.asignarVersion(d.folio, d.area, d.version ?? null, r.usuario);
   }
 
   @Post('reiniciar')
