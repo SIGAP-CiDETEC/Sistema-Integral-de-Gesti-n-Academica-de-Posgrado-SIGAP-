@@ -287,6 +287,10 @@ export type AspiranteP = {
   /** Periodo de la convocatoria en que se registró (A-27, B-27…) */
   periodo?: string;
   nombre: string;
+  /** Nombre y apellidos por separado (los manda el servidor; en la demostración no existen) */
+  nombres?: string;
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
   curp: string;
   correo: string;
   telefono: string;

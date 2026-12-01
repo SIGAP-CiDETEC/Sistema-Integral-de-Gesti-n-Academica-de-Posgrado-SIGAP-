@@ -82,6 +82,8 @@ export class AdmisionService {
       // Periodo de la convocatoria en que se registró (A27 → A-27)
       periodo: p.convocatoria.clave.replace(/^([AB])(\d{2})$/, '$1-$2'),
       nombre: completo || vista === 'docente' ? [a.nombres, a.apellidoPaterno, a.apellidoMaterno].filter(Boolean).join(' ') : 'Aspirante',
+      // Por separado, para los reportes (columnas de nombre y apellidos) y para ordenar por apellido
+      ...(completo ? { nombres: a.nombres, apellidoPaterno: a.apellidoPaterno, apellidoMaterno: a.apellidoMaterno ?? '' } : {}),
       curp: todo ? (a.curp ?? '') : '',
       correo: (completo || vista === 'docente') && !a.correo.endsWith('@sin-correo.sigap.local') ? a.correo : '',
       telefono: todo || vista === 'docente' ? (a.telefono ?? '') : '',

@@ -53,7 +53,7 @@ export function AccesosNuevos() {
     }
   };
   const csv = (g: Generado[]) =>
-    descargarCsv(`accesos-aspirantes-${fechaArchivo()}.csv`, ["Usuario (ID temporal)", "Nombre", "Correo", "Teléfono", "Contraseña temporal"], g.map((x) => [x.idTemporal, x.nombre, x.correo, x.telefono, x.contrasena]));
+    descargarCsv(`accesos-aspirantes-${fechaArchivo()}.csv`, ["Usuario (ID temporal)", "Nombre", "Correo", "Teléfono", "Contraseña temporal"], [...g].sort((x, y) => x.nombre.localeCompare(y.nombre, "es", { sensitivity: "base" })).map((x) => [x.idTemporal, x.nombre, x.correo, x.telefono, x.contrasena]));
 
   return (
     <section className="mb-5 rounded-xl border border-indigo-200 bg-white">

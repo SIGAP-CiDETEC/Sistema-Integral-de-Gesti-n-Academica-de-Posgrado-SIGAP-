@@ -1,5 +1,6 @@
 "use client";
 
+import { ORDENES, compararAspirantes, type OrdenAspirantes } from "@/lib/orden-aspirantes";
 import Link from "next/link";
 import { useState } from "react";
 import { Download, Search } from "lucide-react";
@@ -23,13 +24,14 @@ export function ListaAspirantes({ faseInicial }: { faseInicial: string }) {
   const { aspirantes, cargado, registroDe } = usePosgrado();
   const [fase, setFase] = useState(faseInicial);
   const [q, setQ] = useState("");
+  const [orden, setOrden] = useState<OrdenAspirantes>("apellido");
   if (!cargado) return null;
 
   const texto = q.trim().toLowerCase();
   const lista = aspirantes
     .filter((a) => cumpleFiltro(a, fase))
     .filter((a) => !texto || [a.id, a.nombre, a.curp, a.correo, a.procedencia].some((x) => x.toLowerCase().includes(texto)))
-    .sort((a, b) => a.registradoEl.localeCompare(b.registradoEl));
+    .sort(compararAspirantes(orden));
 
   return (
     <>
@@ -55,7 +57,17 @@ export function ListaAspirantes({ faseInicial }: { faseInicial: string }) {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => descargarReporteAspirantes(lista, registroDe)} disabled={!lista.length} className={`${botonSecundario} sm:ml-auto`}>
+        <label className="text-sm">
+          <span className="font-medium text-gray-900">Ordenar por</span>
+          <select value={orden} onChange={(e) => setOrden(e.target.value as OrdenAspirantes)} className={`${inputBase} mt-1`}>
+            {ORDENES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={() => descargarReporteAspirantes(lista, registroDe, orden)} disabled={!lista.length} className={`${botonSecundario} sm:ml-auto`}>
           <Download size={15} /> Descargar CSV
         </button>
       </div>

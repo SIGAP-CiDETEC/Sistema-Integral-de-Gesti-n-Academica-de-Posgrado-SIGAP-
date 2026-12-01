@@ -1,5 +1,6 @@
 "use client";
 
+import { ORDENES, type OrdenAspirantes } from "@/lib/orden-aspirantes";
 import Link from "next/link";
 import { useState } from "react";
 import { Download, Info, Search } from "lucide-react";
@@ -27,6 +28,7 @@ export function BandejaAspirantes({ inicial, prioridadInicial, archivo = false }
   const periodo = periodoElegido && periodos.includes(periodoElegido) ? periodoElegido : archivo ? periodos[0] : actual;
   const aspirantes = todos.filter((a) => periodoDe(a) === periodo);
   const [q, setQ] = useState("");
+  const [ordenCsv, setOrdenCsv] = useState<OrdenAspirantes>("apellido");
   const [bandeja, setBandeja] = useState(inicial ?? "");
   const [etapa, setEtapa] = useState("");
   const [prioridad, setPrioridad] = useState(prioridadInicial ?? "");
@@ -82,9 +84,21 @@ export function BandejaAspirantes({ inicial, prioridadInicial, archivo = false }
         <p className="text-gray-600">
           Reporte para la Subdirección Académica: los aspirantes del periodo {periodo} ({aspirantes.length}) con su procedencia, fase, estado, calificaciones y dictamen (CSV, se abre en Excel).
         </p>
-        <button type="button" className={botonSecundario} onClick={() => descargarReporteAspirantes(aspirantes, registroDe)} disabled={!aspirantes.length}>
-          <Download size={15} /> Descargar CSV del periodo {periodo}
-        </button>
+        <span className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            Ordenar por
+            <select value={ordenCsv} onChange={(e) => setOrdenCsv(e.target.value as OrdenAspirantes)} className={`${inputBase} !w-auto py-1.5`}>
+              {ORDENES.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={botonSecundario} onClick={() => descargarReporteAspirantes(aspirantes, registroDe, ordenCsv)} disabled={!aspirantes.length}>
+            <Download size={15} /> Descargar CSV del periodo {periodo}
+          </button>
+        </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

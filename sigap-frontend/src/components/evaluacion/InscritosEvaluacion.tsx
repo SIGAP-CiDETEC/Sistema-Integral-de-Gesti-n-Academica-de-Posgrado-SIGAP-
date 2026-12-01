@@ -1,5 +1,6 @@
 "use client";
 
+import { porNombre } from "@/lib/orden-aspirantes";
 import { Download, Users } from "lucide-react";
 import { Tarjeta, botonSecundario } from "@/components/posgrado/ui";
 import { descargarCsv, fechaArchivo } from "@/lib/csv";
@@ -18,7 +19,8 @@ const archivo = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replac
  * - docente: solo los grupos que imparte (ID temporal, nombre, correo, teléfono, curso y grupo).
  */
 export function InscritosEvaluacion({ aspirantes, materias, modo, docente }: { aspirantes: AspiranteP[]; materias: Materia[]; modo: "posgrado" | "docente"; docente?: string }) {
-  const todos = aspirantes.filter((a) => a.evaluacion?.modalidad);
+  // Siempre en orden alfabético (en pantalla y en los CSV)
+  const todos = aspirantes.filter((a) => a.evaluacion?.modalidad).sort(porNombre);
   const grupos = materias.flatMap((m) =>
     m.grupos
       .filter((g) => modo === "posgrado" || docenteDe(m.id, g.id, materias) === docente)

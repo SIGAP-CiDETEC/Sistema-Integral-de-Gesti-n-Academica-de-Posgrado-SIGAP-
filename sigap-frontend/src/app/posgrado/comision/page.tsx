@@ -77,7 +77,7 @@ function DictamenFinal() {
     descargarCsv(
       `Informe_Comision_Admision_${convocatoriaActual.nombre.split(" ").pop()}.csv`,
       ["ID del aspirante", "Resolución", "Dictamen final", "Con reservas", "Motivo de las reservas"],
-      enComision.map((a) => [a.id, DICTAMEN_FINAL[resolucionDe(a)], TEXTO_DICTAMEN_FINAL[resolucionDe(a)], resolucionDe(a) === "Con reservas" ? "Sí" : "No", resolucionDe(a) === "Con reservas" ? motivoDe(a) : ""]),
+      [...enComision].sort((x, y) => x.id.localeCompare(y.id, "es", { numeric: true })).map((a) => [a.id, DICTAMEN_FINAL[resolucionDe(a)], TEXTO_DICTAMEN_FINAL[resolucionDe(a)], resolucionDe(a) === "Con reservas" ? "Sí" : "No", resolucionDe(a) === "Con reservas" ? motivoDe(a) : ""]),
     );
 
   const registrar = () => {

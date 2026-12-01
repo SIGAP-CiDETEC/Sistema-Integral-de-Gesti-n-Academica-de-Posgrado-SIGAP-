@@ -1,5 +1,6 @@
 "use client";
 
+import { porNombre } from "@/lib/orden-aspirantes";
 import { useState } from "react";
 import { Download, Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -41,7 +42,7 @@ export default function CalificacionesJefatura() {
   };
 
   const exportar = () => {
-    const filas = conEvaluacion.map((a) => {
+    const filas = [...conEvaluacion].sort(porNombre).map((a) => {
       const { institucion, unidad } = procedenciaSeparada(a.procedencia);
       const p = calificacionesPropedeutico(a);
       const ex = calificacionesExamen(a);

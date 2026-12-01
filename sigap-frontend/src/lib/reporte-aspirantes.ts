@@ -1,4 +1,5 @@
 import { AREAS_EVAL, MINIMA_AREA, bandejaDe, horaFin, nombreProfesor, pasoEntrevista, type AreaEvalId, type AspiranteP, type DocAspirante, type ResolucionColegio } from "./posgrado/datos";
+import { compararAspirantes, partesNombre, type OrdenAspirantes } from "./orden-aspirantes";
 import { faseSubdireccion, nombreFase } from "./subdireccion";
 import { descargarCsv, fechaArchivo, type CeldaCsv } from "./csv";
 import type { Respuestas } from "./registro-form";
@@ -205,6 +206,12 @@ const ENCABEZADOS = [
 
 export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[] {
   const { institucion, unidad } = procedenciaSeparada(a.procedencia);
+  // Nombre y apellidos: de la base de datos; si no, de su registro en línea; si no, separados del nombre completo
+  const partes = partesNombre(a);
+  const deRegistro = (id: string) => (typeof registro[id] === "string" && String(registro[id]).trim() ? String(registro[id]).trim() : "");
+  const nombres = a.nombres || deRegistro("nombre") || partes.nombres;
+  const paterno = a.apellidoPaterno || deRegistro("apellidoPaterno") || partes.paterno;
+  const materno = a.apellidoMaterno || deRegistro("apellidoMaterno") || partes.materno;
   const prope = calificacionesPropedeutico(a);
   const examen = calificacionesExamen(a);
   const e = a.entrevista;
@@ -219,9 +226,9 @@ export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[
   return [
     a.id,
     a.uteycv?.sicep ?? "",
-    texto("nombre", a.nombre),
-    texto("apellidoMaterno"),
-    texto("apellidoPaterno"),
+    nombres,
+    materno,
+    paterno,
     a.curp,
     a.correo,
     a.telefono,
@@ -265,7 +272,7 @@ export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[
 }
 
 /** Descarga el CSV de aspirantes (lo usan Subdirección Académica y el Departamento de Posgrado). */
-export function descargarReporteAspirantes(lista: AspiranteP[], registroDe?: (id: string) => Respuestas) {
-  const orden = [...lista].sort((a, b) => a.registradoEl.localeCompare(b.registradoEl));
+export function descargarReporteAspirantes(lista: AspiranteP[], registroDe?: (id: string) => Respuestas, criterio: OrdenAspirantes = "apellido") {
+  const orden = [...lista].sort(compararAspirantes(criterio));
   descargarCsv(`Aspirantes_SIGAP_${fechaArchivo()}.csv`, ENCABEZADOS, orden.map((a) => filaReporte(a, registroDe?.(a.id))));
 }
