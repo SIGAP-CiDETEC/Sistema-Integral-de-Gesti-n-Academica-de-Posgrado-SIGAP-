@@ -230,9 +230,13 @@ export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[
   const examen = calificacionesExamen(a);
   const e = a.entrevista;
   const acta = a.actaEntrevista;
+  // Líneas de investigación: las "Áreas de interés para su tesis" del acta de entrevista (confirmadas con el aspirante);
+  // si aún no hay acta, las que eligió en su registro en línea
+  const limpias = (xs: unknown) => (Array.isArray(xs) ? xs.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+  const delActa = limpias(acta?.hoja1?.areas);
+  const areas = delActa.length ? delActa : limpias(registro.areasInteres);
   const ev = a.evaluacion;
   const texto = (id: string, defecto = "") => typeof registro[id] === "string" ? String(registro[id]) : defecto;
-  const areas = Array.isArray(registro.areasInteres) ? registro.areasInteres : [];
   const registroFecha = fechaHoraReporte(a.registradoEl);
   const resultadoPublicado = fechaHoraReporte(a.turnadoUteycv);
   const publicada = (r?: { publicadoEl?: string }) => r?.publicadoEl ? "publicado" : "sin publicar";
