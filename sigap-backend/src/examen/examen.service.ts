@@ -26,6 +26,43 @@ import {
   type Respuesta,
 } from './calificar';
 
+/** Calificación mínima por área para acreditar (igual que en el front: MINIMA_AREA). */
+const MINIMA_AREA = 8;
+/** Quién aparece como capturista cuando la calificación pasa sola del examen en línea a Calificaciones. */
+const POR_EXAMEN = 'Examen en línea';
+type CapturaArea = { calificacion: number; por: string; el: string; primeraEl?: string };
+type EvaluacionProceso = {
+  modalidad?: string;
+  propedeutico?: { publicadoEl?: string };
+  examen?: { publicadoEl?: string; areas?: Record<string, unknown> };
+  segundaOportunidad?: { decision?: string; areas?: AreaFront[] };
+  capturas?: { examen?: Record<string, CapturaArea>; [k: string]: unknown };
+  [k: string]: unknown;
+};
+const nombreArea = (a: AreaFront) => (a === 'matematicas' ? 'Matemáticas' : 'Programación');
+
+/** Áreas del examen de admisión que se pueden calificar todavía (igual que evaluacionEnCaptura del front). */
+function areasExamenEnCaptura(ev: EvaluacionProceso): AreaFront[] | null {
+  if (!ev.modalidad) return null;
+  if (ev.modalidad === 'propedeutico' && !ev.propedeutico) return null;
+  if (ev.modalidad === 'examen' && !ev.examen) return [...AREAS_FRONT];
+  if (ev.segundaOportunidad?.decision === 'examen' && !ev.examen) return ev.segundaOportunidad.areas ?? [];
+  if (ev.examen && !ev.examen.publicadoEl) return Object.keys(ev.examen.areas ?? {}) as AreaFront[];
+  return null;
+}
+
+/** Resultado integrado cuando ya están todas las áreas (igual que integrarResultado del front). */
+function integrarResultado(capturas: Record<string, CapturaArea>, areas: AreaFront[]) {
+  if (!areas.length || !areas.every((a) => capturas[a])) return null;
+  const vals = areas.map((a) => ({ a, v: capturas[a].calificacion }));
+  return {
+    calificacion: Math.round((vals.reduce((t, x) => t + x.v, 0) / vals.length) * 10) / 10,
+    acreditado: vals.every((x) => x.v >= MINIMA_AREA),
+    registradoEl: new Date().toISOString(),
+    areas: Object.fromEntries(vals.map((x) => [x.a, { calificacion: x.v, acreditado: x.v >= MINIMA_AREA }])),
+  };
+}
+
 const INCIDENTES = ['salio-ventana', 'salio-pantalla-completa', 'copiar', 'clic-derecho', 'captura', 'imprimir'];
 /** Margen para respuestas que llegan justo al terminar el tiempo (red lenta). */
 const GRACIA_MS = 60_000;
@@ -162,6 +199,7 @@ export class ExamenService {
 
   async aplicacion() {
     await this.cerrarVencidos();
+    await this.registrarPendientes();
     const lista = await this.prisma.examenAspirante.findMany({ include: { postulacion: { select: { folio: true } } }, orderBy: { habilitadoEn: 'asc' } });
     return lista.map((e) => this.resumen(e));
   }
@@ -202,7 +240,7 @@ export class ExamenService {
   async reiniciar(folio: string, area: AreaFront, u: UsuarioSesion) {
     const { e } = await this.examenDe(folio, area);
     if (!e) throw new NotFoundException('Ese examen no está habilitado');
-    if (e.registradoEn) throw new ConflictException('La calificación ya se registró');
+    if (e.registradoEn) await this.quitarCalificacion(folio, area, u);
     // El intento no se pierde: queda guardado con sus preguntas y respuestas para cualquier aclaración
     const anteriores = Array.isArray(e.anteriores) ? (e.anteriores as Prisma.JsonArray) : [];
     const respaldo = e.inicioEn
@@ -228,10 +266,28 @@ export class ExamenService {
       : anteriores;
     await this.prisma.examenAspirante.update({
       where: { id: e.id },
-      data: { anteriores: respaldo as unknown as Prisma.InputJsonValue, inicioEn: null, limiteEn: null, terminadoEn: null, preguntas: Prisma.DbNull, respuestas: {}, incidentes: [], puntos: null, puntosMax: null, valorExamen: null, calificacion: null, calificacion10: null },
+      data: { anteriores: respaldo as unknown as Prisma.InputJsonValue, registradoEn: null, inicioEn: null, limiteEn: null, terminadoEn: null, preguntas: Prisma.DbNull, respuestas: {}, incidentes: [], puntos: null, puntosMax: null, valorExamen: null, calificacion: null, calificacion10: null },
     });
     await this.adm.bitacora(folio, u.nombre, `Reinició el examen en línea de ${area === 'matematicas' ? 'Matemáticas' : 'Programación'}`);
     return this.aplicacion();
+  }
+
+  /**
+   * Al reiniciar un examen ya calificado: quita de Calificaciones la calificación que puso el examen en línea (y el
+   * resultado integrado), siempre que Posgrado no lo haya publicado.
+   */
+  private async quitarCalificacion(folio: string, area: AreaFront, u: UsuarioSesion) {
+    const p = await this.adm.postulacion(folio);
+    const proc = (p.estadoProceso ?? {}) as Record<string, unknown>;
+    const ev = (proc.evaluacion ?? {}) as EvaluacionProceso;
+    if (ev.examen?.publicadoEl) throw new ConflictException('El resultado del examen ya se publicó; no se puede reiniciar');
+    const examen = { ...(ev.capturas?.examen ?? {}) };
+    if (examen[area]?.por !== POR_EXAMEN) return; // la capturó una persona: no se toca
+    delete examen[area];
+    const { examen: _resultado, ...resto } = ev;
+    void _resultado;
+    const evaluacion = { ...resto, capturas: { ...(ev.capturas ?? {}), examen } };
+    await this.adm.actualizarProceso(folio, { evaluacion }, `Quitó de Calificaciones la calificación del examen en línea de ${nombreArea(area)} para reiniciarlo`, u);
   }
 
   /**
@@ -345,7 +401,53 @@ export class ExamenService {
     const items = (e.preguntas ?? []) as unknown as ItemServidor[];
     // Vale lo que vale su tipo de examen (si tiene configuración propia) o lo del área
     const r = calificar(items, (e.respuestas ?? {}) as Record<string, Respuesta>, c.relacionarParcial, areaDeTipo(c, deEnum(e.area), e.version).valor);
-    await this.prisma.examenAspirante.updateMany({ where: { id: e.id, terminadoEn: null }, data: { terminadoEn: cuando, ...r } });
+    const hecho = await this.prisma.examenAspirante.updateMany({ where: { id: e.id, terminadoEn: null }, data: { terminadoEn: cuando, ...r } });
+    if (hecho.count) await this.registrarAutomatico(e.id);
+  }
+
+  /**
+   * Pasa sola la calificación del examen entregado a Calificaciones (como si la capturara Posgrado) y, si ya están
+   * todas sus áreas, integra el resultado para que Posgrado lo publique. Si el aspirante ya no tiene examen por
+   * calificar en esa área, el examen queda sin registrar para que Posgrado lo revise.
+   */
+  private async registrarAutomatico(id: string) {
+    try {
+      const e = await this.prisma.examenAspirante.findUnique({ where: { id }, include: { postulacion: { select: { id: true, folio: true, estadoProceso: true } } } });
+      if (!e?.terminadoEn || e.registradoEn || e.calificacion10 === null) return;
+      const area = deEnum(e.area);
+      const proc = (e.postulacion.estadoProceso ?? {}) as Record<string, unknown>;
+      const ev = { grupos: {}, ...((proc.evaluacion ?? {}) as EvaluacionProceso) } as EvaluacionProceso;
+      const areas = areasExamenEnCaptura(ev);
+      if (!areas?.includes(area)) return;
+      // Solo uno lo registra aunque lleguen dos peticiones a la vez
+      const tomado = await this.prisma.examenAspirante.updateMany({ where: { id, registradoEn: null }, data: { registradoEn: new Date() } });
+      if (!tomado.count) return;
+      const previas = ev.capturas?.examen ?? {};
+      const ahora = new Date().toISOString();
+      // Si alguien ya había capturado esa área a mano, se respeta su captura
+      const delTipo = previas[area] ? previas : { ...previas, [area]: { calificacion: e.calificacion10, por: POR_EXAMEN, el: ahora, primeraEl: ahora } };
+      const resultado = integrarResultado(delTipo, areas);
+      const evaluacion = { ...ev, capturas: { ...(ev.capturas ?? {}), examen: delTipo }, ...(resultado ? { examen: resultado } : {}) };
+      try {
+        await this.prisma.postulacion.update({ where: { id: e.postulacion.id }, data: { estadoProceso: { ...proc, evaluacion } as Prisma.InputJsonValue } });
+      } catch (err) {
+        await this.prisma.examenAspirante.update({ where: { id }, data: { registradoEn: null } });
+        throw err;
+      }
+      await this.adm.bitacora(
+        e.postulacion.folio,
+        'SIGAP (examen en línea)',
+        `Se registró automáticamente la calificación del examen en línea de ${nombreArea(area)}: ${e.calificacion10.toFixed(1)} (${e.puntos} de ${e.puntosMax} puntos)${resultado ? '. Lista para que Posgrado la publique' : ''}`,
+      );
+    } catch (err) {
+      console.error('No se pudo registrar automáticamente la calificación del examen', id, err);
+    }
+  }
+
+  /** Exámenes entregados que aún no pasan a Calificaciones (p. ej. entregados antes de esta función). */
+  private async registrarPendientes() {
+    const pendientes = await this.prisma.examenAspirante.findMany({ where: { terminadoEn: { not: null }, registradoEn: null, calificacion10: { not: null } }, select: { id: true } });
+    for (const x of pendientes) await this.registrarAutomatico(x.id);
   }
 
   /** Entrega los exámenes cuyo tiempo ya terminó (el aspirante cerró la página o se le acabó el tiempo). */

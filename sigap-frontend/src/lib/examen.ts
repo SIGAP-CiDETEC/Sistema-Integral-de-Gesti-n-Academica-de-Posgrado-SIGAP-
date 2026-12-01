@@ -13,7 +13,7 @@ import { BANCO_EJEMPLO } from "./examen-banco-ejemplo";
  * - Un examen por área (Matemáticas y Programación), cada uno con su horario, duración y cantidad de preguntas por nivel.
  * - Cada nivel de Bloom tiene un peso (Recordar 1, Comprender 2, Aplicar 3, Analizar 4); una pregunta puede tener otro valor.
  * - Calificación: puntos obtenidos / puntos posibles × valor del examen. Aprobado con 8 de 10 (80 %).
- * - Posgrado habilita a los aspirantes y registra la calificación en Calificaciones (escala 0 a 10).
+ * - Posgrado habilita a los aspirantes; al entregar, la calificación pasa sola a Calificaciones (escala 0 a 10).
  */
 
 /** Niveles con los que se arma el examen (taxonomía de Bloom). */
@@ -506,13 +506,11 @@ function cambiarIntento(e: Estado, k: string, cambio: (i: Intento) => Intento | 
   else delete intentos[k];
   return { ...e, intentos };
 }
-export function reiniciarIntento(id: string, area: AreaEvalId, por = "Posgrado") {
-  if (REMOTO) {
-    api<FilaAplicacion[]>("/examen/reiniciar", { cuerpo: { folio: id, area } })
+export function reiniciarIntento(id: string, area: AreaEvalId, por = "Posgrado"): Promise<void> | undefined {
+  if (REMOTO)
+    return api<FilaAplicacion[]>("/examen/reiniciar", { cuerpo: { folio: id, area } })
       .then(desdeAplicacion)
       .catch(avisarError);
-    return;
-  }
   // El intento no se borra: queda guardado para aclaraciones
   const k = claveIntento(id, area);
   escribir((e) => {

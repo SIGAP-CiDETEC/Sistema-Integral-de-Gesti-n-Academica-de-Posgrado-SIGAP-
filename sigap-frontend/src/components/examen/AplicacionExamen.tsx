@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardCheck, FileSearch, RotateCcw, ShieldAlert, Shuffle, UserCheck, UserX } from "lucide-react";
 import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
 import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, tieneExamenGuardado, useExamen, type Incidente, type Intento } from "@/lib/examen";
 import { RevisionExamen } from "./RevisionExamen";
-import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId } from "@/lib/posgrado/datos";
+import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId, type EvaluacionP } from "@/lib/posgrado/datos";
 import { capturasExamen } from "@/lib/profesor";
 import { useSesion } from "@/lib/sesion";
 
@@ -29,6 +29,40 @@ function estadoIntento(i?: Intento): { t: string; tono: string } {
 
 const fechaHora = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+const POR_EXAMEN = "Examen en línea";
+type Fila = ReturnType<typeof capturasExamen>[number];
+
+/**
+ * Pasa la calificación del examen de un área a Calificaciones (escala 0 a 10), como si la Jefatura la capturara.
+ * Con el servidor lo hace la API sola al entregar; en la demostración, esta pantalla al abrirse.
+ */
+async function registrarCalificacion(f: Fila, i: Intento, h: { actualizar: (id: string, patch: { evaluacion: EvaluacionP }, accion: string) => void; recargar: () => Promise<void> }, silencioso = false) {
+  const e = f.a.evaluacion;
+  const pend = evaluacionEnCaptura(e);
+  if (!pend || pend.tipo !== "examen" || !pend.areas.includes(i.area)) return silencioso || notificar("Este aspirante ya no tiene examen por calificar en esta área.");
+  const ahora = new Date().toISOString();
+  const previas = e.capturas?.examen ?? {};
+  const delTipo = { ...previas };
+  if (!previas[i.area] && i.calificacion10 !== undefined) delTipo[i.area] = { calificacion: i.calificacion10, por: POR_EXAMEN, el: ahora, primeraEl: ahora };
+  const resultado = integrarResultado(delTipo, pend.areas);
+  const evaluacion = { ...e, capturas: { ...(e.capturas ?? {}), examen: delTipo }, ...(resultado ? { examen: resultado } : {}) };
+  const accion = `${silencioso ? "Se registró automáticamente" : "Registró"} la calificación del examen en línea de ${nombreArea(i.area)}: ${i.calificacion10?.toFixed(1)} (${i.puntos} de ${i.puntosMax} puntos)${resultado ? ". Lista para que Posgrado la publique" : ""}`;
+  if (REMOTO) {
+    try {
+      await registrarEnServidor(f.a.id, i.area, evaluacion, accion);
+      await h.recargar();
+    } catch (err) {
+      return notificar(err instanceof Error ? err.message : "No se pudo registrar la calificación.");
+    }
+  } else {
+    h.actualizar(f.a.id, { evaluacion }, accion);
+    marcarRegistrado(f.a.id, i.area);
+  }
+  if (silencioso) return;
+  const faltan = pend.areas.filter((a) => !delTipo[a]);
+  notificar(faltan.length ? `Calificación registrada. Falta ${faltan.map(nombreArea).join(" y ")} para completar su resultado.` : "Calificaciones completas: ya aparecen en Calificaciones y en Evaluación para publicarse.", "exito");
+}
+
 /** Posgrado habilita los exámenes en línea (uno por área) a los aspirantes que los presentan, ve su avance e incidentes y registra sus calificaciones. */
 export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolean }) {
   const { aspirantes, cargado, registrarEnBitacora, actualizar, recargar } = usePosgrado();
@@ -39,6 +73,20 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [tipoMasivo, setTipoMasivo] = useState("");
   const [revisar, setRevisar] = useState<{ id: string; nombre: string; area: AreaEvalId } | null>(null);
+  const intentados = useRef(new Set<string>());
+
+  // Demostración (sin servidor): la calificación pasa sola a Calificaciones en cuanto el examen está entregado
+  useEffect(() => {
+    if (REMOTO || !cargado || !listo) return;
+    for (const f of capturasExamen(aspirantes)) {
+      const k = claveIntento(f.a.id, f.area);
+      const i = intentos[k];
+      if (!i?.terminadoEl || i.registradoEl || intentados.current.has(k)) continue;
+      intentados.current.add(k);
+      void registrarCalificacion(f, i, { actualizar, recargar }, true);
+    }
+  }, [aspirantes, intentos, cargado, listo, actualizar, recargar]);
+
   if (!cargado || !listo) return null;
   const tipos = (config.versiones ?? []).map((v) => v.id);
 
@@ -77,32 +125,24 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
     // Con el servidor, la bitácora la escribe la API
     if (!REMOTO) registrarEnBitacora(`${si ? "Habilitó" : "Quitó"} el examen en línea de ${nombreArea(area)} ${si ? "a" : "de"} ${nombre} (${id})`);
   };
-  /** Pasa la calificación del examen de un área a Calificaciones (escala 0 a 10), como si la Jefatura la capturara. */
-  const registrar = async (f: (typeof filas)[number], i: Intento) => {
-    const e = f.a.evaluacion;
-    const pend = evaluacionEnCaptura(e);
-    if (!pend || pend.tipo !== "examen" || !pend.areas.includes(i.area)) return notificar("Este aspirante ya no tiene examen por calificar en esta área.");
-    const ahora = new Date().toISOString();
-    const previas = e.capturas?.examen ?? {};
-    const delTipo = { ...previas };
-    if (!previas[i.area] && i.calificacion10 !== undefined) delTipo[i.area] = { calificacion: i.calificacion10, por: "Examen en línea", el: ahora, primeraEl: ahora };
-    const resultado = integrarResultado(delTipo, pend.areas);
-    const evaluacion = { ...e, capturas: { ...(e.capturas ?? {}), examen: delTipo }, ...(resultado ? { examen: resultado } : {}) };
-    const accion = `Registró la calificación del examen en línea de ${nombreArea(i.area)}: ${i.calificacion10?.toFixed(1)} (${i.puntos} de ${i.puntosMax} puntos)${resultado ? ". Lista para que Posgrado la publique" : ""}`;
-    if (REMOTO) {
-      // El servidor guarda la calificación y marca el examen como registrado en un solo paso (Posgrado o Subdirección)
-      try {
-        await registrarEnServidor(f.a.id, i.area, evaluacion, accion);
-        await recargar();
-      } catch (err) {
-        return notificar(err instanceof Error ? err.message : "No se pudo registrar la calificación.");
-      }
-    } else {
-      actualizar(f.a.id, { evaluacion }, accion);
-      marcarRegistrado(f.a.id, i.area);
+  const registrar = (f: Fila, i: Intento) => registrarCalificacion(f, i, { actualizar, recargar });
+  /** Reinicio por falla: si ya estaba en Calificaciones (sin publicar), se quita la calificación que puso el examen. */
+  const reiniciar = (f: Fila, i: Intento) => {
+    const publicado = !!f.a.evaluacion.examen?.publicadoEl;
+    if (publicado) return notificar("El resultado del examen ya se publicó; ya no se puede reiniciar.");
+    if (!window.confirm(`¿Reiniciar el examen de ${nombreArea(f.area)} de ${f.a.nombre}? Su intento queda guardado (se puede consultar en Ver examen)${i.registradoEl ? ", se quita su calificación de Calificaciones" : ""} y podrá volver a presentarlo.`)) return;
+    const hecho = reiniciarIntento(f.a.id, f.area, por);
+    // Con el servidor: la API quita la calificación; se recargan los aspirantes para verlo en Calificaciones
+    if (REMOTO) return void hecho?.then(() => recargar());
+    const cap = f.a.evaluacion.capturas?.examen?.[f.area];
+    if (i.registradoEl && cap?.por === POR_EXAMEN) {
+      const examen = { ...(f.a.evaluacion.capturas?.examen ?? {}) };
+      delete examen[f.area];
+      const { examen: _r, ...resto } = f.a.evaluacion;
+      void _r;
+      actualizar(f.a.id, { evaluacion: { ...resto, capturas: { ...(f.a.evaluacion.capturas ?? {}), examen } } }, `Quitó de Calificaciones la calificación del examen en línea de ${nombreArea(f.area)} para reiniciarlo`);
     }
-    const faltan = pend.areas.filter((a) => !delTipo[a]);
-    notificar(faltan.length ? `Calificación registrada. Falta ${faltan.map(nombreArea).join(" y ")} para completar su resultado.` : "Calificaciones completas: ya aparecen en Calificaciones y en Evaluación para publicarse.", "exito");
+    registrarEnBitacora(`Reinició el examen en línea de ${nombreArea(f.area)} de ${f.a.nombre} (${f.a.id})`);
   };
 
   return (
@@ -273,16 +313,12 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                                   <UserCheck size={14} /> Habilitar
                                 </button>
                               ))}
-                            {!soloLectura && i && !i.registradoEl && (
+                            {!soloLectura && i && !f.a.evaluacion.examen?.publicadoEl && (
                               <button
                                 type="button"
-                                title="Por una falla técnica: borra su intento y puede volver a presentarlo"
+                                title="Por una falla técnica: guarda su intento y puede volver a presentarlo (si ya estaba en Calificaciones, se quita mientras no se publique)"
                                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100"
-                                onClick={() => {
-                                  if (!window.confirm(`¿Reiniciar el examen de ${nombreArea(f.area)} de ${f.a.nombre}? Su intento queda guardado (se puede consultar en Ver examen) y podrá volver a presentarlo.`)) return;
-                                  reiniciarIntento(f.a.id, f.area, por);
-                                  if (!REMOTO) registrarEnBitacora(`Reinició el examen en línea de ${nombreArea(f.area)} de ${f.a.nombre} (${f.a.id})`);
-                                }}
+                                onClick={() => reiniciar(f, i)}
                               >
                                 <RotateCcw size={13} /> Reiniciar
                               </button>

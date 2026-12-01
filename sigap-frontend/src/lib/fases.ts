@@ -71,7 +71,7 @@ export const FASES: Fase[] = [
       { area: "posgrado", texto: "Te envía fechas y horarios por correo y en tus notificaciones" },
       { area: "posgrado", texto: "Si eliges examen, te envía recordatorios 3 recordatorios: una semana antes, un día antes y el mismo día" },
       { area: "profesores", texto: "El docente de cada curso propedéutico registra tus calificaciones" },
-      { area: "posgrado", texto: "La Jefatura de Posgrado registra la calificación del examen de admisión" },
+      { area: "posgrado", texto: "La calificación del examen en línea pasa sola a Calificaciones al entregarlo" },
     ],
     requisito: "Se habilita si tu entrevista fue aprobada.",
   },

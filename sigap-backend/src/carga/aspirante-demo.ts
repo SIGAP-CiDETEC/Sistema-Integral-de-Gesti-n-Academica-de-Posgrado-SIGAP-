@@ -75,6 +75,9 @@ export function pdfDemo(lineas: string[]): Buffer {
 async function borrar(prisma: PrismaClient, FOLIO_DEMO: string) {
   const p = await prisma.postulacion.findUnique({ where: { folio: FOLIO_DEMO } });
   if (p) await prisma.postulacion.delete({ where: { id: p.id } }); // entrevista, sínodo, acta y documentos se borran en cascada
+  // Su cuenta de acceso (si se le crearon accesos) también se elimina: no debe quedar una cuenta sin aspirante
+  const asp = await prisma.aspirante.findMany({ where: { idTemporal: FOLIO_DEMO }, select: { id: true } });
+  await prisma.usuario.deleteMany({ where: { OR: [{ aspiranteId: { in: asp.map((a) => a.id) } }, { correo: `${FOLIO_DEMO.toLowerCase()}@aspirante.sigap.local` }] } });
   await prisma.aspirante.deleteMany({ where: { idTemporal: FOLIO_DEMO } });
   await prisma.eventoBitacora.deleteMany({ where: { entidad: 'Postulacion', entidadId: FOLIO_DEMO } });
   for (const carpeta of [`aspirantes/${FOLIO_DEMO}`, `actas/${FOLIO_DEMO}`]) rmSync(rutaAlmacen(carpeta), { recursive: true, force: true });
