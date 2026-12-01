@@ -89,6 +89,8 @@ export class AdmisionService {
       telefono: todo || vista === 'docente' ? (a.telefono ?? '') : '',
       procedencia: completo ? (r.procedencia ?? '') : '',
       promedio: completo ? (r.promedio ?? '') : '',
+      // Respuestas del registro (formulario en línea o datos de la carga inicial) para reportes de Posgrado y Subdirección
+      ...(todo ? { registro: r } : {}),
       registradoEl: (p.enviadaEn ?? p.creadoEn).toISOString(),
       ultimoMovimiento: ultimo.toISOString(),
       etapa: etapaDe(p.estado),

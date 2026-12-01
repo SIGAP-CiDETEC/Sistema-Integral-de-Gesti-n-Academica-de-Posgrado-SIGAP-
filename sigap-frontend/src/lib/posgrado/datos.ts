@@ -291,6 +291,8 @@ export type AspiranteP = {
   nombres?: string;
   apellidoPaterno?: string;
   apellidoMaterno?: string;
+  /** Respuestas de su registro (solo con servidor, para Posgrado y Subdirección) */
+  registro?: Record<string, string | string[] | undefined>;
   curp: string;
   correo: string;
   telefono: string;

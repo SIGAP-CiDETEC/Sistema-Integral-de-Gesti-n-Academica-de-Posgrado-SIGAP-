@@ -221,6 +221,10 @@ type Estado = {
   habilitados: Record<string, Habilitado>;
   /** Clave: ID del aspirante | área */
   intentos: Record<string, Intento>;
+  /** Intentos reiniciados por una falla (se conservan para aclaraciones). Clave: ID del aspirante | área */
+  anteriores?: Record<string, (Intento & { reiniciadoEl: string; reiniciadoPor: string })[]>;
+  /** Servidor: cuántos intentos reiniciados tiene guardados cada examen. Clave: ID del aspirante | área */
+  reiniciados?: Record<string, number>;
 };
 
 const CLAVE = "sigap-examen-demo";
@@ -270,6 +274,7 @@ function leer(): Estado {
         habilitados: g.habilitados ?? {},
         // Los intentos de la versión anterior (sin área) se descartan
         intentos: Object.fromEntries(Object.entries(g.intentos ?? {}).filter(([, i]) => i && (i as Intento).area)),
+        anteriores: g.anteriores ?? {},
       };
     }
   } catch {
@@ -334,7 +339,7 @@ const conConfig = (c?: Partial<ConfigExamen> | null): ConfigExamen => ({
   restricciones: { ...CONFIG_INICIAL.restricciones, ...c?.restricciones },
 });
 type PortalExamen = { yo: string; nombre: string; convocatoria: "A" | "B"; ahora: string; config: ConfigExamen; habilitados: Record<string, Habilitado>; intentos: Record<string, Intento>; banco: Pregunta[] };
-type FilaAplicacion = Omit<Intento, "respuestas" | "inicioEl" | "limiteEl"> & { habilitadoEl: string; habilitadoPor: string; inicioEl?: string; limiteEl?: string };
+type FilaAplicacion = Omit<Intento, "respuestas" | "inicioEl" | "limiteEl"> & { habilitadoEl: string; habilitadoPor: string; inicioEl?: string; limiteEl?: string; reiniciados?: number };
 
 function desdePortal(r: PortalExamen) {
   fijarRemoto({ estado: { banco: r.banco, config: conConfig(r.config), habilitados: r.habilitados, intentos: r.intentos }, yo: r.yo, nombre: r.nombre, convocatoria: r.convocatoria, desfase: new Date(r.ahora).getTime() - Date.now(), cargado: true });
@@ -342,13 +347,15 @@ function desdePortal(r: PortalExamen) {
 function desdeAplicacion(filas: FilaAplicacion[]) {
   const habilitados: Record<string, Habilitado> = {};
   const intentos: Record<string, Intento> = {};
+  const reiniciados: Record<string, number> = {};
   for (const f of filas) {
+    if (f.reiniciados) reiniciados[claveIntento(f.aspirante, f.area)] = f.reiniciados;
     const h = (habilitados[f.aspirante] ??= { areas: [], el: f.habilitadoEl, por: f.habilitadoPor });
     h.areas.push(f.area);
     if (f.version) h.versiones = { ...h.versiones, [f.area]: f.version };
     if (f.inicioEl) intentos[claveIntento(f.aspirante, f.area)] = { ...f, inicioEl: f.inicioEl, limiteEl: f.limiteEl ?? f.inicioEl, respuestas: {} };
   }
-  cambiarRemoto((e) => ({ ...e, habilitados, intentos }));
+  cambiarRemoto((e) => ({ ...e, habilitados, intentos, reiniciados }));
 }
 
 let cargando: Promise<void> | null = null;
@@ -499,14 +506,54 @@ function cambiarIntento(e: Estado, k: string, cambio: (i: Intento) => Intento | 
   else delete intentos[k];
   return { ...e, intentos };
 }
-export function reiniciarIntento(id: string, area: AreaEvalId) {
+export function reiniciarIntento(id: string, area: AreaEvalId, por = "Posgrado") {
   if (REMOTO) {
     api<FilaAplicacion[]>("/examen/reiniciar", { cuerpo: { folio: id, area } })
       .then(desdeAplicacion)
       .catch(avisarError);
     return;
   }
-  escribir((e) => cambiarIntento(e, claveIntento(id, area), () => null));
+  // El intento no se borra: queda guardado para aclaraciones
+  const k = claveIntento(id, area);
+  escribir((e) => {
+    const i = e.intentos[k];
+    const anteriores = i ? { ...e.anteriores, [k]: [...(e.anteriores?.[k] ?? []), { ...i, reiniciadoEl: new Date().toISOString(), reiniciadoPor: por }] } : e.anteriores;
+    return { ...cambiarIntento(e, k, () => null), anteriores };
+  });
+}
+
+/** Una pregunta del examen que presentó un aspirante: la pregunta completa, lo que contestó y cuánto obtuvo (0 a 1). */
+export type PreguntaRevisada = ItemIntento & { pregunta?: Pregunta; respuesta: Respuesta; obtenido: number };
+export type IntentoRevisado = Omit<Intento, "aspirante" | "area" | "preguntas" | "respuestas" | "inicioEl" | "limiteEl"> & {
+  inicioEl?: string;
+  limiteEl?: string;
+  reiniciadoEl?: string;
+  reiniciadoPor?: string;
+  items: PreguntaRevisada[];
+};
+/** Examen de un aspirante en un área para aclaraciones: sus intentos (el actual al final, antes los reiniciados). */
+export type RevisionExamen = { aspirante: string; nombre?: string; area: AreaEvalId; intentos: IntentoRevisado[] };
+
+/** ¿Tiene algo que revisar? (un intento actual o reiniciados guardados) */
+export const tieneExamenGuardado = (e: Pick<Estado, "intentos" | "anteriores" | "reiniciados">, k: string) => !!e.intentos[k] || !!e.anteriores?.[k]?.length || !!e.reiniciados?.[k];
+
+/** Trae el examen que presentó un aspirante con las respuestas correctas (solo Posgrado y Subdirección). */
+export async function revisionExamen(id: string, area: AreaEvalId): Promise<RevisionExamen> {
+  if (REMOTO) return api<RevisionExamen>(`/examen/revision/${encodeURIComponent(id)}/${area}`);
+  const e = leer();
+  const k = claveIntento(id, area);
+  const armar = (i: Intento & { reiniciadoEl?: string; reiniciadoPor?: string }): IntentoRevisado => {
+    const { preguntas, respuestas, ...resto } = i;
+    return {
+      ...resto,
+      items: preguntas.map((x) => {
+        const pregunta = e.banco.find((b) => b.id === x.id);
+        return { ...x, pregunta, respuesta: respuestas[x.id], obtenido: pregunta ? puntaje(pregunta, respuestas[x.id], e.config.relacionarParcial, x) : 0 };
+      }),
+    };
+  };
+  const actual = e.intentos[k];
+  return { aspirante: id, area, intentos: [...(e.anteriores?.[k] ?? []), ...(actual ? [actual] : [])].map(armar) };
 }
 /** Con el servidor: registra la calificación del examen en Calificaciones (el servidor comprueba que solo cambie eso). */
 export async function registrarEnServidor(id: string, area: AreaEvalId, evaluacion: unknown, accion: string) {

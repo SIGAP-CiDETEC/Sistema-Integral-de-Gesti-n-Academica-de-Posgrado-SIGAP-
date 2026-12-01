@@ -204,8 +204,22 @@ const ENCABEZADOS = [
   "Motivo de conclusión",
 ];
 
+/**
+ * Institución y unidad académica: del formulario en línea (institución + unidad) si existe; si no, de la procedencia
+ * que se cargó al inicio ("IPN — ESCOM", "UAM Azcapotzalco"…).
+ */
+export function procedenciaDeRegistro(procedencia: string, registro: Respuestas = {}): { institucion: string; unidad: string } {
+  const t = (id: string) => (typeof registro[id] === "string" ? String(registro[id]).trim() : "");
+  const inst = t("institucion");
+  if (!inst) return procedenciaSeparada(procedencia);
+  const otra = t("unidadNombre");
+  if (inst === "IPN") return { institucion: "IPN", unidad: t("unidadIpn") && t("unidadIpn") !== "Otra unidad del IPN" ? t("unidadIpn") : otra };
+  if (inst === "Otros") return otra ? procedenciaSeparada(otra) : procedenciaSeparada(procedencia);
+  return { institucion: inst, unidad: otra };
+}
+
 export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[] {
-  const { institucion, unidad } = procedenciaSeparada(a.procedencia);
+  const { institucion, unidad } = procedenciaDeRegistro(a.procedencia, registro);
   // Nombre y apellidos: de la base de datos; si no, de su registro en línea; si no, separados del nombre completo
   const partes = partesNombre(a);
   const deRegistro = (id: string) => (typeof registro[id] === "string" && String(registro[id]).trim() ? String(registro[id]).trim() : "");
@@ -234,10 +248,10 @@ export function filaReporte(a: AspiranteP, registro: Respuestas = {}): CeldaCsv[
     a.telefono,
     institucion,
     unidad,
-    texto("ultimosEstudios"),
+    texto("ultimosEstudios") || texto("carrera"),
     areas[0] ?? "", areas[1] ?? "", areas[2] ?? "",
     institucion === "IPN" ? "Sí" : "No",
-    num(a.promedio),
+    num(a.promedio || texto("promedio")),
     num(a.promedioValidado) ?? "",
     registroFecha.fecha,
     a.etapa === "registro" ? "Pendiente" : "Completo",

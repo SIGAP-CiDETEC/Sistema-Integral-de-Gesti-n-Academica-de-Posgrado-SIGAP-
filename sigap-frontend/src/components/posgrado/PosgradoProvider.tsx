@@ -349,8 +349,9 @@ export function PosgradoProvider({ children }: { children: React.ReactNode }) {
       porId: (id) => aspirantes.find((a) => a.id === id),
       registroDe: (id) => {
         const a = aspirantes.find((x) => x.id === id);
-        // Con el servidor real no se inventan respuestas de registro (el acta se llena en la entrevista)
-        if (!a || MODO_API) return {};
+        if (!a) return {};
+        // Con el servidor real: lo que guardó su registro (formulario en línea o carga inicial); nunca se inventa
+        if (MODO_API) return (a.registro ?? {}) as Respuestas;
         return a.enVivo ? vivo.registro : registroSintetico(a);
       },
       capturasDe: (id) => (aspirantes.find((x) => x.id === id)?.enVivo ? (vivo.exp.capturas ?? {}) : {}),

@@ -811,6 +811,8 @@ model ExamenAspirante {
   calificacion          Float?
   calificacion10        Float?
   registradoEn          DateTime?
+  /// Intentos anteriores que se reiniciaron por una falla (se conservan para aclaraciones)
+  anteriores            Json            @default("[]")
   postulacion           Postulacion     @relation(fields: [postulacionId], references: [id], onDelete: Cascade)
   actualizadoEn         DateTime        @updatedAt
 

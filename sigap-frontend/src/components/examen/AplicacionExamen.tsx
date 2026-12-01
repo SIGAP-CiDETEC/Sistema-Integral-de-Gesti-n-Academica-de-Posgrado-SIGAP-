@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { CheckCircle2, ClipboardCheck, RotateCcw, ShieldAlert, Shuffle, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, FileSearch, RotateCcw, ShieldAlert, Shuffle, UserCheck, UserX } from "lucide-react";
 import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
-import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, useExamen, type Incidente, type Intento } from "@/lib/examen";
+import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, tieneExamenGuardado, useExamen, type Incidente, type Intento } from "@/lib/examen";
+import { RevisionExamen } from "./RevisionExamen";
 import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId } from "@/lib/posgrado/datos";
 import { capturasExamen } from "@/lib/profesor";
 import { useSesion } from "@/lib/sesion";
@@ -31,11 +32,13 @@ const fechaHora = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: 
 /** Posgrado habilita los exámenes en línea (uno por área) a los aspirantes que los presentan, ve su avance e incidentes y registra sus calificaciones. */
 export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolean }) {
   const { aspirantes, cargado, registrarEnBitacora, actualizar, recargar } = usePosgrado();
-  const { habilitados, intentos, config, cargado: listo } = useExamen();
+  const examen = useExamen();
+  const { habilitados, intentos, config, cargado: listo } = examen;
   const { sesion } = useSesion();
   const [verIncidentes, setVerIncidentes] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [tipoMasivo, setTipoMasivo] = useState("");
+  const [revisar, setRevisar] = useState<{ id: string; nombre: string; area: AreaEvalId } | null>(null);
   if (!cargado || !listo) return null;
   const tipos = (config.versiones ?? []).map((v) => v.id);
 
@@ -248,7 +251,12 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                         </td>
                         <td className="py-2.5 pl-3">
                           <span className="flex flex-wrap justify-end gap-1.5">
-                            {soloLectura && !i?.registradoEl && <span className="text-xs text-gray-400">—</span>}
+                            {tieneExamenGuardado(examen, k) && (
+                              <button type="button" title="Preguntas, lo que contestó y la respuesta correcta" className={`${botonSecundario} py-1.5`} onClick={() => setRevisar({ id: f.a.id, nombre: f.a.nombre, area: f.area })}>
+                                <FileSearch size={14} /> Ver examen
+                              </button>
+                            )}
+                            {soloLectura && !i && <span className="text-xs text-gray-400">—</span>}
                             {!soloLectura && i?.terminadoEl && !i.registradoEl && (
                               <button type="button" className={`${botonPrimario} py-1.5`} onClick={() => void registrar(f, i)}>
                                 <ClipboardCheck size={14} /> Registrar calificación
@@ -271,8 +279,8 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                                 title="Por una falla técnica: borra su intento y puede volver a presentarlo"
                                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100"
                                 onClick={() => {
-                                  if (!window.confirm(`¿Reiniciar el examen de ${nombreArea(f.area)} de ${f.a.nombre}? Se borran sus respuestas y podrá volver a presentarlo con otras preguntas.`)) return;
-                                  reiniciarIntento(f.a.id, f.area);
+                                  if (!window.confirm(`¿Reiniciar el examen de ${nombreArea(f.area)} de ${f.a.nombre}? Su intento queda guardado (se puede consultar en Ver examen) y podrá volver a presentarlo.`)) return;
+                                  reiniciarIntento(f.a.id, f.area, por);
                                   if (!REMOTO) registrarEnBitacora(`Reinició el examen en línea de ${nombreArea(f.area)} de ${f.a.nombre} (${f.a.id})`);
                                 }}
                               >
@@ -312,6 +320,7 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
           </div>
         )}
       </Tarjeta>
+      {revisar && <RevisionExamen id={revisar.id} nombre={revisar.nombre} area={revisar.area} onCerrar={() => setRevisar(null)} />}
     </div>
   );
 }

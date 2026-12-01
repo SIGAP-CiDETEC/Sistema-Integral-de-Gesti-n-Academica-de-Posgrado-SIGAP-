@@ -109,6 +109,14 @@ export class ExamenController {
     return this.s.registrar(d.folio, d.area, d.evaluacion, d.accion ?? '', r.usuario);
   }
 
+  /** Preguntas, respuestas correctas y lo que contestó el aspirante (para aclaraciones) */
+  @Get('revision/:folio/:area')
+  @Areas('POSGRADO', 'SUBDIRECCION')
+  revision(@Param('folio') folio: string, @Param('area') a: string) {
+    if (!FOLIO.test(folio)) throw new BadRequestException('Folio inválido');
+    return this.s.revision(folio, area(a));
+  }
+
   @Post('registrado')
   @HttpCode(200)
   @Areas('POSGRADO', 'SUBDIRECCION')

@@ -17,6 +17,7 @@ import {
   examenDeVersion,
   generarExamen,
   paraAspirante,
+  puntaje,
   type AreaFront,
   type ConfigExamen,
   type ItemServidor,
@@ -155,6 +156,7 @@ export class ExamenService {
       calificacion10: e.calificacion10 ?? undefined,
       registradoEl: e.registradoEn?.toISOString(),
       preguntas: ((e.preguntas ?? []) as unknown as ItemServidor[]).map((x) => ({ id: x.id, valor: x.valor })),
+      reiniciados: Array.isArray(e.anteriores) ? e.anteriores.length : 0,
     };
   }
 
@@ -179,6 +181,7 @@ export class ExamenService {
       await this.adm.bitacora(folio, u.nombre, `Habilitó el examen en línea de ${nombreArea}`);
     } else if (e) {
       if (e.inicioEn) throw new ConflictException('El aspirante ya inició este examen; usa Reiniciar si hubo una falla');
+      if (Array.isArray(e.anteriores) && e.anteriores.length) throw new ConflictException('Este examen tiene intentos guardados (se reinició); no se puede quitar');
       await this.prisma.examenAspirante.delete({ where: { id: e.id } });
       await this.adm.bitacora(folio, u.nombre, `Quitó el examen en línea de ${nombreArea}`);
     }
@@ -200,12 +203,90 @@ export class ExamenService {
     const { e } = await this.examenDe(folio, area);
     if (!e) throw new NotFoundException('Ese examen no está habilitado');
     if (e.registradoEn) throw new ConflictException('La calificación ya se registró');
+    // El intento no se pierde: queda guardado con sus preguntas y respuestas para cualquier aclaración
+    const anteriores = Array.isArray(e.anteriores) ? (e.anteriores as Prisma.JsonArray) : [];
+    const respaldo = e.inicioEn
+      ? [
+          ...anteriores,
+          {
+            version: e.version,
+            inicioEn: e.inicioEn.toISOString(),
+            limiteEn: e.limiteEn?.toISOString() ?? null,
+            terminadoEn: e.terminadoEn?.toISOString() ?? null,
+            preguntas: e.preguntas,
+            respuestas: e.respuestas,
+            incidentes: e.incidentes,
+            puntos: e.puntos,
+            puntosMax: e.puntosMax,
+            valorExamen: e.valorExamen,
+            calificacion: e.calificacion,
+            calificacion10: e.calificacion10,
+            reiniciadoEn: new Date().toISOString(),
+            reiniciadoPor: u.nombre,
+          },
+        ]
+      : anteriores;
     await this.prisma.examenAspirante.update({
       where: { id: e.id },
-      data: { inicioEn: null, limiteEn: null, terminadoEn: null, preguntas: Prisma.DbNull, respuestas: {}, incidentes: [], puntos: null, puntosMax: null, valorExamen: null, calificacion: null, calificacion10: null },
+      data: { anteriores: respaldo as unknown as Prisma.InputJsonValue, inicioEn: null, limiteEn: null, terminadoEn: null, preguntas: Prisma.DbNull, respuestas: {}, incidentes: [], puntos: null, puntosMax: null, valorExamen: null, calificacion: null, calificacion10: null },
     });
     await this.adm.bitacora(folio, u.nombre, `Reinició el examen en línea de ${area === 'matematicas' ? 'Matemáticas' : 'Programación'}`);
     return this.aplicacion();
+  }
+
+  /**
+   * Examen que presentó un aspirante, para aclaraciones: cada pregunta con su respuesta correcta, lo que contestó y
+   * los puntos que obtuvo. Incluye los intentos reiniciados (el más reciente al final).
+   */
+  async revision(folio: string, area: AreaFront) {
+    await this.cerrarVencidos();
+    const { p, e } = await this.examenDe(folio, area);
+    if (!e) throw new NotFoundException('Ese examen no está habilitado');
+    const c = await this.config();
+    type Guardado = {
+      version?: string | null; inicioEn?: string | null; limiteEn?: string | null; terminadoEn?: string | null;
+      preguntas?: unknown; respuestas?: unknown; incidentes?: unknown; puntos?: number | null; puntosMax?: number | null;
+      valorExamen?: number | null; calificacion?: number | null; calificacion10?: number | null; reiniciadoEn?: string; reiniciadoPor?: string;
+    };
+    const armar = (g: Guardado) => {
+      const items = (g.preguntas ?? []) as ItemServidor[];
+      const respuestas = (g.respuestas ?? {}) as Record<string, Respuesta>;
+      return {
+        version: g.version ?? undefined,
+        inicioEl: g.inicioEn ?? undefined,
+        limiteEl: g.limiteEn ?? undefined,
+        terminadoEl: g.terminadoEn ?? undefined,
+        reiniciadoEl: g.reiniciadoEn,
+        reiniciadoPor: g.reiniciadoPor,
+        puntos: g.puntos ?? undefined,
+        puntosMax: g.puntosMax ?? undefined,
+        valorExamen: g.valorExamen ?? undefined,
+        calificacion: g.calificacion ?? undefined,
+        calificacion10: g.calificacion10 ?? undefined,
+        incidentes: Array.isArray(g.incidentes) ? g.incidentes : [],
+        items: items.map((it) => ({
+          id: it.id,
+          valor: it.valor,
+          valores: it.valores,
+          pares: it.pares,
+          derechas: it.derechas,
+          pregunta: it.pregunta,
+          respuesta: respuestas[it.id],
+          obtenido: puntaje(it, respuestas[it.id], c.relacionarParcial),
+        })),
+      };
+    };
+    const anteriores = (Array.isArray(e.anteriores) ? e.anteriores : []) as Guardado[];
+    const actual: Guardado | null = e.inicioEn
+      ? { ...e, inicioEn: e.inicioEn.toISOString(), limiteEn: e.limiteEn?.toISOString(), terminadoEn: e.terminadoEn?.toISOString() }
+      : null;
+    const a = p.aspirante;
+    return {
+      aspirante: folio,
+      nombre: [a.nombres, a.apellidoPaterno, a.apellidoMaterno].filter(Boolean).join(' '),
+      area,
+      intentos: [...anteriores, ...(actual ? [actual] : [])].map(armar),
+    };
   }
 
   /**
