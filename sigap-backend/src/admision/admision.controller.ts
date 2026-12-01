@@ -83,7 +83,8 @@ export class AdmisionController {
   }
 
   @Post('bitacora')
-  @Areas('POSGRADO')
+  // La Subdirección también anota sus cambios (p. ej. en el examen en línea)
+  @Areas('POSGRADO', 'SUBDIRECCION')
   registrar(@Body() d: BitacoraDto, @Req() r: Req_) {
     return this.s.registrarEnBitacora(d.accion, r.usuario, d.aspirante).then(() => ({ ok: true }));
   }

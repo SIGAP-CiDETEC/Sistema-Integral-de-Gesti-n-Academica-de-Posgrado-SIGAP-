@@ -15,18 +15,14 @@ const PESTANAS = [
 
 /**
  * Examen de admisión en línea: banco, configuración y aplicación.
- * Posgrado lo administra todo; la Subdirección Académica edita el banco y consulta la configuración y los resultados.
+ * Posgrado y la Subdirección Académica pueden editarlo todo (banco, configuración, habilitar, tipos y registrar calificaciones).
  */
 export function ExamenPosgrado({ rol = "posgrado" }: { rol?: "posgrado" | "subdireccion" }) {
   const [p, setP] = useState<(typeof PESTANAS)[number]["id"]>("banco");
-  const consulta = rol === "subdireccion";
   return (
     <>
-      {!consulta && <Regresar href="/posgrado/evaluacion" t="Evaluación" />}
-      <PageHeader
-        titulo="Examen en línea"
-        subtitulo={consulta ? "Banco de preguntas (editable), configuración y resultados del examen de admisión" : "Banco de preguntas, configuración y aplicación del examen de admisión"}
-      />
+      {rol === "posgrado" && <Regresar href="/posgrado/evaluacion" t="Evaluación" />}
+      <PageHeader titulo="Examen en línea" subtitulo="Banco de preguntas, configuración y aplicación del examen de admisión" />
       <EnDemostracion>
         <div className="mb-5 flex flex-wrap gap-1 border-b border-gray-200" role="tablist">
           {PESTANAS.map((x) => (
@@ -43,8 +39,8 @@ export function ExamenPosgrado({ rol = "posgrado" }: { rol?: "posgrado" | "subdi
           ))}
         </div>
         {p === "banco" && <BancoPreguntas />}
-        {p === "config" && <ConfigExamenPosgrado soloLectura={consulta} />}
-        {p === "aplicacion" && <AplicacionExamen soloLectura={consulta} />}
+        {p === "config" && <ConfigExamenPosgrado />}
+        {p === "aplicacion" && <AplicacionExamen />}
       </EnDemostracion>
     </>
   );

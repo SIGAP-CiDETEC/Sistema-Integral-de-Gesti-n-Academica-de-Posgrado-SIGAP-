@@ -47,8 +47,10 @@ export class AlmacenController {
   }
 
   @Put(':clave')
-  @Areas('POSGRADO')
+  @Areas('POSGRADO', 'SUBDIRECCION')
   guardar(@Param('clave') clave: string, @Body() d: AlmacenDto, @Req() r: { usuario: UsuarioSesion }) {
+    // La Subdirección solo guarda la configuración del examen en línea; lo demás es de Posgrado
+    if (r.usuario.area === 'SUBDIRECCION' && clave !== 'examen') throw new ForbiddenException('Tu cuenta no puede cambiar esta sección');
     return this.s.almacenGuardar(this.clave(clave), d.valor, r.usuario).then((valor) => ({ valor }));
   }
 }

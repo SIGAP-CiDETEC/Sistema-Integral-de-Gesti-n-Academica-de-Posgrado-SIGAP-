@@ -26,6 +26,12 @@ class VersionDto {
   @IsIn(AREA) area!: AreaFront;
   @IsOptional() @IsString() @Matches(/^[A-J]$/) version?: string | null;
 }
+class RegistrarDto {
+  @IsString() @Matches(FOLIO) folio!: string;
+  @IsIn(AREA) area!: AreaFront;
+  @Allow() evaluacion!: Record<string, unknown>;
+  @IsOptional() @IsString() accion?: string;
+}
 class RespuestasDto {
   @Allow() respuestas!: Record<string, unknown>;
 }
@@ -38,7 +44,7 @@ const area = (a: string) => {
   return a as AreaFront;
 };
 
-/** Banco de preguntas y aplicación del examen en línea (personal). */
+/** Banco de preguntas y aplicación del examen en línea: Posgrado y la Subdirección Académica. */
 @Controller('examen')
 @UseGuards(AuthGuard)
 export class ExamenController {
@@ -77,28 +83,35 @@ export class ExamenController {
 
   @Post('habilitar')
   @HttpCode(200)
-  @Areas('POSGRADO')
+  @Areas('POSGRADO', 'SUBDIRECCION')
   habilitar(@Body() d: AplicacionDto, @Req() r: Req_) {
     return this.s.habilitar(d.folio, d.area, d.habilitar !== false, r.usuario);
   }
 
   @Post('version')
   @HttpCode(200)
-  @Areas('POSGRADO')
+  @Areas('POSGRADO', 'SUBDIRECCION')
   version(@Body() d: VersionDto, @Req() r: Req_) {
     return this.s.asignarVersion(d.folio, d.area, d.version ?? null, r.usuario);
   }
 
   @Post('reiniciar')
   @HttpCode(200)
-  @Areas('POSGRADO')
+  @Areas('POSGRADO', 'SUBDIRECCION')
   reiniciar(@Body() d: AplicacionDto, @Req() r: Req_) {
     return this.s.reiniciar(d.folio, d.area, r.usuario);
   }
 
+  @Post('registrar')
+  @HttpCode(200)
+  @Areas('POSGRADO', 'SUBDIRECCION')
+  registrar(@Body() d: RegistrarDto, @Req() r: Req_) {
+    return this.s.registrar(d.folio, d.area, d.evaluacion, d.accion ?? '', r.usuario);
+  }
+
   @Post('registrado')
   @HttpCode(200)
-  @Areas('POSGRADO')
+  @Areas('POSGRADO', 'SUBDIRECCION')
   registrado(@Body() d: AplicacionDto) {
     return this.s.marcarRegistrado(d.folio, d.area);
   }

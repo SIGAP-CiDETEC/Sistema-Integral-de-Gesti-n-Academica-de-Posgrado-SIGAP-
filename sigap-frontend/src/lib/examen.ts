@@ -499,6 +499,11 @@ export function reiniciarIntento(id: string, area: AreaEvalId) {
   }
   escribir((e) => cambiarIntento(e, claveIntento(id, area), () => null));
 }
+/** Con el servidor: registra la calificación del examen en Calificaciones (el servidor comprueba que solo cambie eso). */
+export async function registrarEnServidor(id: string, area: AreaEvalId, evaluacion: unknown, accion: string) {
+  desdeAplicacion(await api<FilaAplicacion[]>("/examen/registrar", { cuerpo: { folio: id, area, evaluacion, accion } }));
+}
+
 export function marcarRegistrado(id: string, area: AreaEvalId) {
   if (REMOTO) {
     api<FilaAplicacion[]>("/examen/registrado", { cuerpo: { folio: id, area } })

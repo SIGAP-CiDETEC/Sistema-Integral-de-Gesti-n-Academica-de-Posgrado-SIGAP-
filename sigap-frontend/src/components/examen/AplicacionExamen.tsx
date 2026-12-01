@@ -5,7 +5,7 @@ import { CheckCircle2, ClipboardCheck, RotateCcw, ShieldAlert, Shuffle, UserChec
 import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
-import { REMOTO, aprobado, asignarVersion, claveIntento, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, useExamen, type Incidente, type Intento } from "@/lib/examen";
+import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, useExamen, type Incidente, type Intento } from "@/lib/examen";
 import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId } from "@/lib/posgrado/datos";
 import { capturasExamen } from "@/lib/profesor";
 import { useSesion } from "@/lib/sesion";
@@ -30,7 +30,7 @@ const fechaHora = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: 
 
 /** Posgrado habilita los exámenes en línea (uno por área) a los aspirantes que los presentan, ve su avance e incidentes y registra sus calificaciones. */
 export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolean }) {
-  const { aspirantes, cargado, registrarEnBitacora, actualizar } = usePosgrado();
+  const { aspirantes, cargado, registrarEnBitacora, actualizar, recargar } = usePosgrado();
   const { habilitados, intentos, config, cargado: listo } = useExamen();
   const { sesion } = useSesion();
   const [verIncidentes, setVerIncidentes] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
     if (!REMOTO) registrarEnBitacora(`${si ? "Habilitó" : "Quitó"} el examen en línea de ${nombreArea(area)} ${si ? "a" : "de"} ${nombre} (${id})`);
   };
   /** Pasa la calificación del examen de un área a Calificaciones (escala 0 a 10), como si la Jefatura la capturara. */
-  const registrar = (f: (typeof filas)[number], i: Intento) => {
+  const registrar = async (f: (typeof filas)[number], i: Intento) => {
     const e = f.a.evaluacion;
     const pend = evaluacionEnCaptura(e);
     if (!pend || pend.tipo !== "examen" || !pend.areas.includes(i.area)) return notificar("Este aspirante ya no tiene examen por calificar en esta área.");
@@ -84,12 +84,20 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
     const delTipo = { ...previas };
     if (!previas[i.area] && i.calificacion10 !== undefined) delTipo[i.area] = { calificacion: i.calificacion10, por: "Examen en línea", el: ahora, primeraEl: ahora };
     const resultado = integrarResultado(delTipo, pend.areas);
-    actualizar(
-      f.a.id,
-      { evaluacion: { ...e, capturas: { ...(e.capturas ?? {}), examen: delTipo }, ...(resultado ? { examen: resultado } : {}) } },
-      `Registró la calificación del examen en línea de ${nombreArea(i.area)}: ${i.calificacion10?.toFixed(1)} (${i.puntos} de ${i.puntosMax} puntos)${resultado ? ". Lista para que Posgrado la publique" : ""}`,
-    );
-    marcarRegistrado(f.a.id, i.area);
+    const evaluacion = { ...e, capturas: { ...(e.capturas ?? {}), examen: delTipo }, ...(resultado ? { examen: resultado } : {}) };
+    const accion = `Registró la calificación del examen en línea de ${nombreArea(i.area)}: ${i.calificacion10?.toFixed(1)} (${i.puntos} de ${i.puntosMax} puntos)${resultado ? ". Lista para que Posgrado la publique" : ""}`;
+    if (REMOTO) {
+      // El servidor guarda la calificación y marca el examen como registrado en un solo paso (Posgrado o Subdirección)
+      try {
+        await registrarEnServidor(f.a.id, i.area, evaluacion, accion);
+        await recargar();
+      } catch (err) {
+        return notificar(err instanceof Error ? err.message : "No se pudo registrar la calificación.");
+      }
+    } else {
+      actualizar(f.a.id, { evaluacion }, accion);
+      marcarRegistrado(f.a.id, i.area);
+    }
     const faltan = pend.areas.filter((a) => !delTipo[a]);
     notificar(faltan.length ? `Calificación registrada. Falta ${faltan.map(nombreArea).join(" y ")} para completar su resultado.` : "Calificaciones completas: ya aparecen en Calificaciones y en Evaluación para publicarse.", "exito");
   };
@@ -242,7 +250,7 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
                           <span className="flex flex-wrap justify-end gap-1.5">
                             {soloLectura && !i?.registradoEl && <span className="text-xs text-gray-400">—</span>}
                             {!soloLectura && i?.terminadoEl && !i.registradoEl && (
-                              <button type="button" className={`${botonPrimario} py-1.5`} onClick={() => registrar(f, i)}>
+                              <button type="button" className={`${botonPrimario} py-1.5`} onClick={() => void registrar(f, i)}>
                                 <ClipboardCheck size={14} /> Registrar calificación
                               </button>
                             )}

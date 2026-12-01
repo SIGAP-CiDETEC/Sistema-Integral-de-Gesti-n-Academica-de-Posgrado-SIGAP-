@@ -207,6 +207,47 @@ export class ExamenService {
     return this.aplicacion();
   }
 
+  /**
+   * Registra en Calificaciones la calificación (0 a 10) del examen de un área. El front arma la evaluación nueva
+   * (como si la Jefatura capturara) y aquí se comprueba que solo cambie esa captura y, si ya están todas, el resultado.
+   */
+  async registrar(folio: string, area: AreaFront, nueva: Record<string, unknown>, accion: string, u: UsuarioSesion) {
+    const { p, e } = await this.examenDe(folio, area);
+    if (!e?.terminadoEn || e.calificacion10 === null) throw new ConflictException('El examen no se ha entregado');
+    if (e.registradoEn) throw new ConflictException('La calificación ya se registró');
+    if (!nueva || typeof nueva !== 'object') throw new BadRequestException('Evaluación inválida');
+    // Igual que la ve el front (con grupos vacíos por omisión)
+    const vieja = { grupos: {}, ...((((p.estadoProceso ?? {}) as Record<string, unknown>).evaluacion ?? {}) as Record<string, unknown>) } as Record<string, unknown>;
+    const ordenado = (x: unknown): unknown =>
+      Array.isArray(x) ? x.map(ordenado) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, ordenado((x as Record<string, unknown>)[k])])) : x;
+    const igual = (x: unknown, y: unknown) => JSON.stringify(ordenado(x ?? null)) === JSON.stringify(ordenado(y ?? null));
+    for (const k of new Set([...Object.keys(vieja), ...Object.keys(nueva)]))
+      if (k !== 'capturas' && k !== 'examen' && !igual(vieja[k], nueva[k])) throw new BadRequestException(`No se puede cambiar «${k}» al registrar el examen`);
+    type Cap = { calificacion: number };
+    const capV = (vieja.capturas ?? {}) as Record<string, unknown>;
+    const capN = (nueva.capturas ?? {}) as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(capV), ...Object.keys(capN)])) if (k !== 'examen' && !igual(capV[k], capN[k])) throw new BadRequestException('Solo se registra la calificación del examen');
+    const exV = (capV.examen ?? {}) as Record<string, Cap>;
+    const exN = (capN.examen ?? {}) as Record<string, Cap>;
+    for (const k of new Set([...Object.keys(exV), ...Object.keys(exN)])) if (k !== area && !igual(exV[k], exN[k])) throw new BadRequestException('Solo se registra el área de este examen');
+    if (exN[area]?.calificacion !== e.calificacion10) throw new BadRequestException('La calificación no coincide con la del examen');
+    // Resultado integrado (si ya están todas las áreas): promedio y acreditación con mínimo 8 por área
+    if (!igual(vieja.examen, nueva.examen)) {
+      const r = nueva.examen as { calificacion?: number; acreditado?: boolean; areas?: Record<string, { calificacion: number; acreditado: boolean }> } | undefined;
+      const areas = Object.keys(r?.areas ?? {});
+      const vals = areas.map((a) => exN[a]?.calificacion);
+      const ok =
+        r && areas.length && vals.every((v) => typeof v === 'number') &&
+        areas.every((a, i) => r.areas![a].calificacion === vals[i] && r.areas![a].acreditado === vals[i]! >= 8) &&
+        r.calificacion === Math.round(((vals as number[]).reduce((t, v) => t + v, 0) / vals.length) * 10) / 10 &&
+        r.acreditado === (vals as number[]).every((v) => v >= 8);
+      if (!ok) throw new BadRequestException('El resultado integrado no corresponde a las calificaciones');
+    }
+    await this.adm.actualizarProceso(folio, { evaluacion: nueva }, accion, u);
+    await this.prisma.examenAspirante.update({ where: { id: e.id }, data: { registradoEn: new Date() } });
+    return this.aplicacion();
+  }
+
   async marcarRegistrado(folio: string, area: AreaFront) {
     const { e } = await this.examenDe(folio, area);
     if (!e?.terminadoEn) throw new ConflictException('El examen no se ha entregado');
