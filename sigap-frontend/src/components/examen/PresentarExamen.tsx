@@ -76,7 +76,6 @@ function usePublicacion() {
 /** El aspirante presenta sus exámenes en línea: uno por área, cada uno en su horario. */
 export function PresentarExamen() {
   const idLocal = useAspiranteActivo();
-  const { nombre } = useDatosAspirante();
   const estado = useExamen();
   const { intentos, config, banco, cargado } = estado;
   const id = estado.yo ?? idLocal;
@@ -93,7 +92,7 @@ export function PresentarExamen() {
     );
   // Un examen en curso se retoma directamente (aunque se haya recargado la página)
   const enCurso = areas.map((a) => intentos[claveIntento(id, a)]).find((i) => i && !i.terminadoEl);
-  if (enCurso) return <Examen key={enCurso.area} intento={enCurso} config={config} banco={banco} id={id} nombre={nombre} desfase={estado.desfase} onEntregado={setElegida} />;
+  if (enCurso) return <Examen key={enCurso.area} intento={enCurso} config={config} banco={banco} id={id} desfase={estado.desfase} onEntregado={setElegida} />;
   if (elegida) {
     const i = intentos[claveIntento(id, elegida)];
     if (i?.terminadoEl) return <Final intento={i} config={config} onVolver={() => setElegida(null)} />;
@@ -278,7 +277,6 @@ function Examen({
   config,
   banco,
   id,
-  nombre,
   desfase,
   onEntregado,
 }: {
@@ -286,7 +284,6 @@ function Examen({
   config: ConfigExamen;
   banco: Pregunta[];
   id: string;
-  nombre: string;
   /** Diferencia entre el reloj del servidor y el de esta computadora */
   desfase: number;
   onEntregado: (a: AreaEvalId) => void;
@@ -424,7 +421,7 @@ function Examen({
   };
   const faltan = preguntas.map((x, k) => ({ x, k })).filter(({ x }) => !estaContestada(x.p, intento.respuestas[x.id], x));
   const visibles = r.unaPorPantalla ? [preguntas[actual]].filter(Boolean) : preguntas;
-  const marca = `${id} · ${nombre}`;
+  const marca = id; // solo el ID temporal del aspirante
 
   return (
     <div className={`examen-protegido relative mx-auto max-w-3xl pb-10 ${r.anticopia ? "select-none" : ""}`} {...bloquear}>
@@ -561,6 +558,7 @@ function Examen({
 
 /** Marca de agua repetida con el ID del aspirante (no se puede seleccionar ni quitar con clic). */
 function MarcaAgua({ texto }: { texto: string }) {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='140'><text x='0' y='90' transform='rotate(-18 160 70)' fill='%231e1b4b' fill-opacity='0.07' font-family='sans-serif' font-size='15'>${texto.replace(/[<>&'"]/g, "")}</text></svg>`;
+  // Visible a simple vista (también en fotos de la pantalla) sin impedir leer la pregunta
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='120'><text x='30' y='75' transform='rotate(-18 130 60)' fill='%231e1b4b' fill-opacity='0.17' font-family='sans-serif' font-weight='600' font-size='18'>${texto.replace(/[<>&'"%#]/g, "")}</text></svg>`;
   return <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: `url("data:image/svg+xml;utf8,${svg}")` }} />;
 }

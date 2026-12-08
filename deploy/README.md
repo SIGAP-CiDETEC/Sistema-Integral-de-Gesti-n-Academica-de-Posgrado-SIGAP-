@@ -142,10 +142,9 @@ Se puede volver a correr cuando cambie el Excel: actualiza correos, nombres y vi
 
 ## Cuentas y contraseñas olvidadas
 
-Mientras SIGAP no envía correos, las contraseñas se restablecen con ayuda (en el login, "¿Olvidaste tu contraseña?" explica a quién acudir):
+Quien olvida su contraseña usa "¿Olvidaste tu contraseña?" en el login: con Mailjet configurado, SIGAP envía un enlace de un solo uso que vence en 30 minutos. Si no le llega el correo o su cuenta no tiene correo, escribe al Administrador.
 
-- **Administrador** (Usuarios): ve todas las cuentas del personal, restablece contraseñas, activa o desactiva cuentas y crea cuentas de Posgrado, Subdirección o UTEyCV.
-- **Departamento de Posgrado** (Cuentas de profesores): restablece la contraseña de los profesores.
+- **Solo el Administrador** (Usuarios) restablece contraseñas, de cualquier cuenta (personal, profesores y aspirantes). También ve todas las cuentas, las activa o desactiva y crea cuentas de Posgrado, Subdirección o UTEyCV. Posgrado y Subdirección no tienen esta función.
 
 Restablecer genera una contraseña temporal de 12 caracteres que **se muestra una sola vez**; al entrar con ella el sistema pide crear una nueva y las sesiones abiertas de esa cuenta se cierran. Todo queda en la bitácora de accesos. Antes de restablecer, confirma que es esa persona quien lo pide.
 

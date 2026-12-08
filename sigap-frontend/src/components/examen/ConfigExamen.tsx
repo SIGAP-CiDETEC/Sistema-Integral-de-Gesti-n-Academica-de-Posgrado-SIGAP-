@@ -30,7 +30,7 @@ import { AREAS_EVAL, type AreaEvalId } from "@/lib/posgrado/datos";
 const RESTRICCIONES: { id: keyof Restricciones; t: string; d: string }[] = [
   { id: "anticopia", t: "Bloquear copiar y pegar", d: "Sin seleccionar texto, clic derecho, Ctrl+C / Ctrl+V ni imprimir." },
   { id: "pantallaCompleta", t: "Pantalla completa", d: "El examen se presenta en pantalla completa; si sale, se registra." },
-  { id: "marcaAgua", t: "Marca de agua", d: "El ID y el nombre del aspirante aparecen sobre las preguntas (desalienta fotos y capturas)." },
+  { id: "marcaAgua", t: "Marca de agua", d: "El ID temporal del aspirante aparece sobre las preguntas (desalienta fotos y capturas)." },
   { id: "ocultarAlSalir", t: "Ocultar al cambiar de ventana", d: "Si cambia de pestaña o de programa, las preguntas se ocultan y se registra." },
   { id: "unaPorPantalla", t: "Una pregunta por pantalla", d: "Si no, todas las preguntas en una sola página." },
 ];

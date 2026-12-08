@@ -1,6 +1,6 @@
 # SIGAP Backend
 
-API inicial de SIGAP construida con NestJS y Prisma. El frontend actual mantiene parte del estado en el navegador; este backend introduce una base persistente para centralizarlo.
+API de SIGAP construida con NestJS y Prisma sobre PostgreSQL. Es la fuente oficial de datos del sistema en el servidor del CIDETEC; la visión general está en el README de la raíz.
 
 ## Requisitos e inicio
 
@@ -9,11 +9,11 @@ API inicial de SIGAP construida con NestJS y Prisma. El frontend actual mantiene
 
 ```bash
 cd sigap-backend
-npm install
+npm ci
 cp .env.example .env
-# Edita DATABASE_URL para apuntar a tu PostgreSQL
-npm run prisma:generate
-npm run prisma:migrate -- --name init
+# Edita DATABASE_URL, JWT_SECRET, STORAGE_DIR y CORS_ORIGIN
+npm run build
+npm run migrar        # aplica prisma/migrations/*/migration.sql (scripts/migrar.js)
 npm run start:dev
 ```
 
@@ -54,7 +54,7 @@ Reglas de programación alineadas con `sigap-frontend/src/lib/recordatorios.ts`:
 - La programación y el envío real deben ejecutarse en el backend mediante una cola de trabajos (por ejemplo, BullMQ); la simulación de envío del frontend con `localStorage` no constituye evidencia de entrega.
 - Definir una zona horaria institucional y usarla consistentemente al convertir fechas locales a `DateTime` de PostgreSQL. No asumir que las 07:00 locales equivalen a UTC.
 
-El esquema agrega la estructura persistente, pero no implementa por sí solo el planificador ni el envío de correo/notificaciones. Tras configurar `DATABASE_URL`, valida con `npm run prisma:validate` y genera la migración inicial en el entorno de desarrollo con `npm run prisma:migrate -- --name init`.
+El envío de correos (avisos y recuperación de contraseña) está en `src/correo/` y usa Mailjet cuando sus variables están en `.env`. Para cambiar el modelo: edita `prisma/schema.prisma`, valida con `npm run prisma:validate` y agrega una carpeta nueva en `prisma/migrations/` con su `migration.sql`; `npm run migrar` la aplica.
 
 
 ## Alineación con el flujo actual de SIGAP
