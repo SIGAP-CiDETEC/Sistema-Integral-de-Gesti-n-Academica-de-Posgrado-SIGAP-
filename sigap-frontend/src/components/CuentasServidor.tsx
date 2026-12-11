@@ -28,11 +28,12 @@ const AREA: Record<string, string> = {
   SUBDIRECCION: "Subdirección",
   UTEYCV: "UTEyCV",
   ADMINISTRADOR: "Administrador",
+  COORDINADOR: "Coordinador del programa",
 };
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Nunca";
 
-const AREAS_AGREGABLES = ["SUBDIRECCION", "POSGRADO", "UTEYCV", "PROFESORES"];
+const AREAS_AGREGABLES = ["SUBDIRECCION", "POSGRADO", "UTEYCV", "PROFESORES", "COORDINADOR"];
 
 /**
  * Áreas adicionales de una cuenta (solo Administrador): con la misma cuenta la persona ve también esas sesiones.
@@ -340,6 +341,7 @@ export function CuentasServidor({ alcance }: { alcance: "admin" | "posgrado" }) 
                 <option value="POSGRADO">Departamento de Posgrado</option>
                 <option value="SUBDIRECCION">Subdirección</option>
                 <option value="UTEYCV">UTEyCV</option>
+                <option value="COORDINADOR">Coordinador del programa</option>
                 <option value="ADMINISTRADOR">Administrador del sistema</option>
               </select>
             </label>

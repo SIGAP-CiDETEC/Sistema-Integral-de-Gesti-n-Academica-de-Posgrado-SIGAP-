@@ -7,7 +7,8 @@ import { calificacionesPropedeutico } from "./reporte-aspirantes";
  * SIP-12 · Acta grupal de evaluación de cursos propedéuticos.
  * Flujo: el sistema la genera con las calificaciones del grupo → el docente la imprime, la firma y la sube
  * (se le envía un correo de confirmación) → el Coordinador del programa la firma y sube la versión firmada.
- * SOLO CASCARÓN: los archivos solo guardan su nombre. Con backend: POST /actas-sip12/:clave/firmada.
+ * Demostración: los archivos solo guardan su nombre. Con el servidor: /actas-sip12 (lib/actas-sip12-servidor.ts); Posgrado
+ * puede subir cualquiera de las dos versiones en nombre del docente o del Coordinador.
  */
 
 /** Clave oficial de cada curso propedéutico (de los formatos SIP-12 de CIDETEC). */
@@ -43,6 +44,8 @@ export type GrupoSip12 = {
   nombreCurso: string;
   grupo: string;
   docente?: string;
+  /** Con el servidor, para quien no ve la lista de aspirantes (Coordinador): nombre del docente del grupo */
+  docenteNombre?: string;
   filas: FilaSip12[];
   completa: boolean;
 };
@@ -75,7 +78,7 @@ export function estadoSip12(g: GrupoSip12, acta?: ActaSip12): EstadoSip12 {
   return g.completa ? "Por firmar (docente)" : "Calificaciones pendientes";
 }
 
-export const nombreDocente = (g: GrupoSip12) => (g.docente ? nombreProfesor(g.docente) : "Sin docente asignado");
+export const nombreDocente = (g: GrupoSip12) => g.docenteNombre || (g.docente ? nombreProfesor(g.docente) : "Sin docente asignado");
 
 const UNIDADES = ["CERO", "UNO", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ"];
 /** Calificación con letra, como se escribe en las actas: 8 → "OCHO", 8.5 → "OCHO PUNTO CINCO". */

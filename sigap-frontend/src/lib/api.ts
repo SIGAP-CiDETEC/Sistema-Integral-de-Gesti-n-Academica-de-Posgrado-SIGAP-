@@ -48,7 +48,7 @@ export class ErrorApi extends Error {
 
 /** Llama a la API con la sesión; si la sesión ya no vale, vuelve al login. */
 /** Área del servidor de cada sesión del front (para las cuentas que atienden más de un área). */
-const AREA_DE_ROL: Record<string, string> = { posgrado: "POSGRADO", profesor: "PROFESORES", subdireccion: "SUBDIRECCION", uteycv: "UTEYCV", admin: "ADMINISTRADOR", aspirante: "ASPIRANTES" };
+const AREA_DE_ROL: Record<string, string> = { posgrado: "POSGRADO", profesor: "PROFESORES", subdireccion: "SUBDIRECCION", uteycv: "UTEYCV", admin: "ADMINISTRADOR", aspirante: "ASPIRANTES", coordinador: "COORDINADOR" };
 
 /** Encabezados de la petición: el token y, si la cuenta tiene varias áreas, con cuál está actuando. */
 function encabezados(): Record<string, string> {

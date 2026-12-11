@@ -6,6 +6,7 @@ import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { Regresar, Tarjeta } from "@/components/posgrado/ui";
 import { estadoSip12, gruposSip12 } from "@/lib/actas-sip12";
 import { useConfigEvaluacion } from "@/lib/evaluacion-config";
+import { MODO_API } from "@/lib/api";
 
 const ORDEN = ["Por firmar (Coordinador)", "Por firmar (docente)", "Calificaciones pendientes", "Firmada"];
 
@@ -20,10 +21,10 @@ export default function ActasCoordinador() {
   return (
     <>
       <Regresar href="/coordinador" t="Inicio" />
-      <PageHeader titulo="Actas SIP-12" subtitulo={`Actas grupales de evaluación de los cursos propedéuticos · ${modalidades.propedeutico.fechas}`} />
+      <PageHeader titulo="Actas SIP-12" subtitulo={`Actas grupales de evaluación de los cursos propedéuticos${MODO_API ? "" : ` · ${modalidades.propedeutico.fechas}`}`} />
       <Tarjeta>
         <p className="mb-1 text-sm text-gray-600">Descarga el acta que firmó el docente, fírmala y sube el PDF escaneado con tu firma.</p>
-        <ActasSip12 modo="coordinador" grupos={grupos} />
+        <ActasSip12 modo="coordinador" grupos={grupos} delServidor={MODO_API} />
       </Tarjeta>
     </>
   );

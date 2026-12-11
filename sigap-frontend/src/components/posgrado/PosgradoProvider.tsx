@@ -153,6 +153,11 @@ export function PosgradoProvider({ children }: { children: React.ReactNode }) {
   // Servidor real: aspirantes, profesores y bitácora vienen de la API
   const [remoto, setRemoto] = useState<{ aspirantes: AspiranteP[]; bitacora: EntradaBitacora[]; error?: string }>({ aspirantes: [], bitacora: [] });
   const recargar = useCallback(async () => {
+    // El Coordinador del programa no ve aspirantes: sus actas SIP-12 las trae lib/actas-sip12-servidor
+    if (sesion?.rol === "coordinador") {
+      setCargado(true);
+      return;
+    }
     try {
       const [aspirantes, profesores] = await Promise.all([api<AspiranteP[]>("/aspirantes"), api<ProfesorP[]>("/profesores")]);
       fijarProfesores(profesores);

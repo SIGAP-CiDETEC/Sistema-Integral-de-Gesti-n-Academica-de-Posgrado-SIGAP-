@@ -7,13 +7,19 @@ import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { Kpi, Tarjeta } from "@/components/posgrado/ui";
 import { estadoSip12, gruposSip12 } from "@/lib/actas-sip12";
 import { useConfigEvaluacion } from "@/lib/evaluacion-config";
+import { useActasSip12Servidor } from "@/lib/actas-sip12-servidor";
+import { MODO_API } from "@/lib/api";
 
 /** Inicio del Coordinador del programa: actas SIP-12 por firmar. */
 export default function CoordinadorInicio() {
   const { aspirantes, actasSip12, cargado } = usePosgrado();
   const { materias } = useConfigEvaluacion();
-  if (!cargado) return null;
-  const estados = gruposSip12(aspirantes, materias).map((g) => estadoSip12(g, actasSip12[g.clave]));
+  // Con el servidor, el Coordinador solo ve las actas que ya subieron los docentes
+  const servidor = useActasSip12Servidor(MODO_API);
+  if (!cargado || (MODO_API && !servidor.cargado)) return null;
+  const estados = MODO_API
+    ? servidor.grupos.map((g) => estadoSip12(g, servidor.actas[g.clave]))
+    : gruposSip12(aspirantes, materias).map((g) => estadoSip12(g, actasSip12[g.clave]));
   const n = (e: string) => estados.filter((x) => x === e).length;
 
   return (

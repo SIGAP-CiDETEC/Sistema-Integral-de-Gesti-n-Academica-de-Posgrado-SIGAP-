@@ -12,12 +12,12 @@ class EstadoDto {
   @IsBoolean() activo!: boolean;
 }
 /** Áreas adicionales que puede tener una cuenta del personal. */
-const AREAS_EXTRA = ['POSGRADO', 'UTEYCV', 'SUBDIRECCION', 'PROFESORES'] as const;
+const AREAS_EXTRA = ['POSGRADO', 'UTEYCV', 'SUBDIRECCION', 'PROFESORES', 'COORDINADOR'] as const;
 class AreasExtraDto {
-  @IsArray() @ArrayMaxSize(4) @IsIn(AREAS_EXTRA, { each: true }) areas!: (typeof AREAS_EXTRA)[number][];
+  @IsArray() @ArrayMaxSize(5) @IsIn(AREAS_EXTRA, { each: true }) areas!: (typeof AREAS_EXTRA)[number][];
 }
-const NOMBRE_AREA: Record<string, string> = { POSGRADO: 'Departamento de Posgrado', UTEYCV: 'UTEyCV', SUBDIRECCION: 'Subdirección Académica', PROFESORES: 'Profesores' };
-const AREAS_PERSONAL = ['PROFESORES', 'POSGRADO', 'UTEYCV', 'SUBDIRECCION', 'ADMINISTRADOR'] as const;
+const NOMBRE_AREA: Record<string, string> = { POSGRADO: 'Departamento de Posgrado', UTEYCV: 'UTEyCV', SUBDIRECCION: 'Subdirección Académica', PROFESORES: 'Profesores', COORDINADOR: 'Coordinador del programa' };
+const AREAS_PERSONAL = ['PROFESORES', 'POSGRADO', 'UTEYCV', 'SUBDIRECCION', 'ADMINISTRADOR', 'COORDINADOR'] as const;
 class NuevaCuentaDto {
   @IsString() @MinLength(3) @MaxLength(120) nombre!: string;
   @IsEmail() @MaxLength(120) correo!: string;

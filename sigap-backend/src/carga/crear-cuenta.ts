@@ -3,7 +3,7 @@
  *
  *   SIGAP_DATOS=/opt/sigap/datos-reales npm run crear-cuenta -- --correo nombre@ipn.mx --nombre "Nombre Apellido" --area ADMINISTRADOR --puesto "Administrador del sistema"
  *
- * Áreas: ADMINISTRADOR, POSGRADO, SUBDIRECCION, UTEYCV (los profesores se dan de alta con cargar-profesores).
+ * Áreas: ADMINISTRADOR, POSGRADO, SUBDIRECCION, UTEYCV, COORDINADOR (los profesores se dan de alta con cargar-profesores).
  * La contraseña temporal NO se imprime: se agrega a SIGAP_DATOS/credenciales-cuentas-<fecha>.csv (solo lectura para
  * el dueño) y se debe cambiar al primer acceso. Si la cuenta ya existe, solo le da una temporal nueva y cierra sus sesiones.
  */
@@ -15,7 +15,7 @@ import { hash } from 'bcryptjs';
 import { PrismaClient, type AreaPersonal } from '../generated/prisma/client';
 import { temporal as nuevaTemporal } from '../auth/usuarios.controller';
 
-const AREAS = ['ADMINISTRADOR', 'POSGRADO', 'SUBDIRECCION', 'UTEYCV'];
+const AREAS = ['ADMINISTRADOR', 'POSGRADO', 'SUBDIRECCION', 'UTEYCV', 'COORDINADOR'];
 
 async function main() {
   const args = process.argv.slice(2);

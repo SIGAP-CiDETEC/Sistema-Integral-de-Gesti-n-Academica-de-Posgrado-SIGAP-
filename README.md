@@ -59,6 +59,7 @@ Cada acción importante se anota en la **bitácora** con quién la hizo y cuánd
 | Departamento de Posgrado | Jefatura y personal | Opera todo el proceso: expedientes, entrevistas, evaluación, examen, calificaciones, comisión, comunicados y convocatorias. |
 | Profesores | Profesores del Colegio | Entrevistas y acta MTC-EC; calificaciones de su grupo del propedéutico. Solo ven a sus aspirantes asignados. |
 | Subdirección Académica | Titular y personal | Seguimiento del proceso, reportes, bitácora y administración del examen en línea. |
+| Coordinador del programa | Coordinador de la Maestría | Firma las actas SIP-12 de los cursos propedéuticos: descarga la que subió el docente y sube la versión con su firma. Se activa agregando el área a su cuenta. |
 | Administrador | Responsable técnico | Cuentas: crear, activar o desactivar, asignar áreas y **restablecer contraseñas (solo el Administrador puede hacerlo)**. |
 | UTEyCV | Control Escolar | Inscripciones (módulo disponible solo en la versión de demostración por ahora). |
 
@@ -180,8 +181,8 @@ El script descarga el código, instala dependencias, compila, aplica migraciones
 
 ## Estado y alcance
 
-- **En operación** en el servidor del CIDETEC: módulos de aspirante, Departamento de Posgrado, profesores, Subdirección Académica y Administrador, incluido el examen en línea.
-- **Solo en la demostración:** UTEyCV (inscripciones), portal del alumno y actas SIP-12 del Coordinador.
+- **En operación** en el servidor del CIDETEC: módulos de aspirante, Departamento de Posgrado, profesores, Subdirección Académica, Coordinador del programa y Administrador, incluidos el examen en línea y las actas SIP-12 firmadas.
+- **Solo en la demostración:** UTEyCV (inscripciones) y portal del alumno.
 - **Fuera del alcance de esta etapa:** integración con SICEP y Control Escolar, inscripción y reinscripción, tesis, nombramientos y evaluación docente.
 
 ---

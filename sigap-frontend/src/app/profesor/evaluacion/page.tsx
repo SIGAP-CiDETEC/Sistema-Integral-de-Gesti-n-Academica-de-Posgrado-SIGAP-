@@ -80,7 +80,7 @@ export default function CalificacionesProfesor() {
           <Tarjeta titulo={<span className="flex items-center gap-2"><FileSignature size={17} className="text-primary" /> Actas de los cursos propedéuticos (SIP-12)</span>}>
             <p className="mb-1 text-sm text-gray-600">
               Al capturar la calificación de todo el grupo, descarga el acta SIP-12 (ya viene llena con las calificaciones en número y letra), fírmala y súbela
-              escaneada. Te llegará un correo de confirmación y el acta pasa al Coordinador del programa para su firma.
+              escaneada en PDF. Después la firma el Coordinador del programa; el Departamento de Posgrado ve las dos versiones.
             </p>
             <ActasSip12
               modo="docente"

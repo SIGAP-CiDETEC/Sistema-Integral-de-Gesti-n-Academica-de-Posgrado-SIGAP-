@@ -8,7 +8,7 @@ import { NAV_SERVIDOR, ROLES_DEMO, RUTAS_SIN_MENU_SERVIDOR, type Rol } from "@/l
 import { useSesion } from "@/lib/sesion";
 
 /** Sesiones que ya trabajan con el servidor real (prueba de la entrevista colegiada). */
-export const ROLES_CON_SERVIDOR: Rol[] = ["posgrado", "profesor", "subdireccion", "admin", "aspirante"];
+export const ROLES_CON_SERVIDOR: Rol[] = ["posgrado", "profesor", "subdireccion", "admin", "aspirante", "coordinador"];
 
 /**
  * Con el servidor real: bloquea las sesiones que aún no están conectadas y pide cambiar

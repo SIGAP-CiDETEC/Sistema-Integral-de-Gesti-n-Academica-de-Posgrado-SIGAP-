@@ -29,7 +29,7 @@ const VIGENCIA_ENLACE_MIN = 30;
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 
 /** Rol del front según el área de la cuenta. */
-const ROL_FRONT: Record<string, string> = { POSGRADO: 'posgrado', PROFESORES: 'profesor', SUBDIRECCION: 'subdireccion', UTEYCV: 'uteycv', ADMINISTRADOR: 'admin', ASPIRANTES: 'aspirante' };
+const ROL_FRONT: Record<string, string> = { POSGRADO: 'posgrado', PROFESORES: 'profesor', SUBDIRECCION: 'subdireccion', UTEYCV: 'uteycv', ADMINISTRADOR: 'admin', ASPIRANTES: 'aspirante', COORDINADOR: 'coordinador' };
 
 // Freno simple de intentos fallidos por IP (10 en 10 minutos)
 const intentos = new Map<string, { n: number; desde: number }>();

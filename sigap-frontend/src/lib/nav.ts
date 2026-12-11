@@ -142,6 +142,8 @@ export const NAV_SERVIDOR: Partial<Record<Rol, NavItem[]>> = {
     { label: "Bitácora de accesos", href: "/admin/bitacora", icon: "bitacora" },
   ],
   profesor: NAV.profesor,
+  // Coordinador del programa: firma las actas SIP-12 (área COORDINADOR, que el Administrador agrega a su cuenta)
+  coordinador: NAV.coordinador,
   subdireccion: [
     { label: "Inicio", href: "/subdireccion", icon: "panorama" },
     { label: "Aspirantes", href: "/subdireccion/aspirantes", icon: "expedientes" },

@@ -112,8 +112,11 @@ export default function CalificacionesJefatura() {
       </Tarjeta>
 
       <Tarjeta className="mt-6" titulo="Actas de los cursos propedéuticos (SIP-12)">
-        <p className="mb-1 text-sm text-gray-600">El docente de cada grupo sube su acta firmada y después la firma el Coordinador del programa.</p>
-        <ActasSip12 modo="consulta" grupos={gruposSip12(aspirantes, materias)} />
+        <p className="mb-1 text-sm text-gray-600">
+          El docente de cada grupo sube su acta firmada y después la firma el Coordinador del programa. Posgrado puede subir cualquiera de las dos versiones si se la
+          entregan en papel o por correo.
+        </p>
+        <ActasSip12 modo="posgrado" grupos={gruposSip12(aspirantes, materias)} />
       </Tarjeta>
 
       <section className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white">

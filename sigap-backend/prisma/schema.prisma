@@ -131,6 +131,7 @@ enum AreaPersonal {
   UTEYCV
   SUBDIRECCION
   ADMINISTRADOR
+  COORDINADOR
 }
 
 enum CanalAviso {
@@ -817,4 +818,28 @@ model ExamenAspirante {
   actualizadoEn         DateTime        @updatedAt
 
   @@unique([postulacionId, area])
+}
+
+/// Acta SIP-12 (acta grupal de evaluación de un curso propedéutico): versión firmada por el docente y versión con la
+/// firma del Coordinador del programa. Los PDF viven en STORAGE_DIR; aquí solo la ruta.
+model ActaSip12 {
+  id                 String    @id @default(cuid())
+  /// Semestre de la convocatoria, p. ej. "A-27"
+  periodo            String
+  /// "<materia>-<grupo>", p. ej. "matematicas-1"
+  clave              String
+  materia            String
+  grupo              String
+  docenteArchivo     String?
+  docenteRuta        String?
+  docenteSubidaEn    DateTime?
+  docenteSubidaPor   String?
+  coordArchivo       String?
+  coordRuta          String?
+  coordSubidaEn      DateTime?
+  coordSubidaPor     String?
+  creadoEn           DateTime  @default(now())
+  actualizadoEn      DateTime  @updatedAt
+
+  @@unique([periodo, clave])
 }
