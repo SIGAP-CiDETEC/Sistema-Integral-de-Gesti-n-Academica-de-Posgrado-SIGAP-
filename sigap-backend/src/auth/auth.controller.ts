@@ -6,6 +6,7 @@ import { sign } from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthGuard, secretoJwt, type UsuarioSesion } from './auth.guard';
 import { correoConfigurado, correoReal, enviarCorreo, urlSigap } from '../correo/correo';
+import { SOLICITUD_ADMIN } from './solicitudes';
 
 class LoginDto {
   @IsString() @MaxLength(120) usuario!: string;
@@ -59,16 +60,23 @@ export class AuthController {
     if (r && Date.now() - r.desde < VENTANA && r.n >= 5) throw new HttpException('Demasiadas solicitudes; espera unos minutos', HttpStatus.TOO_MANY_REQUESTS);
     const x = r && Date.now() - r.desde < VENTANA ? r : { n: 0, desde: Date.now() };
     solicitudes.set(ip, { ...x, n: x.n + 1 });
-    if (!correoConfigurado()) return { ok: true };
+    // La respuesta no dice si la cuenta existe: solo por dónde se atiende
+    const via = correoConfigurado() ? 'correo' : 'administrador';
     const usuario = dto.usuario.trim().toLowerCase();
     const acceso = dto.usuario.trim().toUpperCase().replace(/^MTC-?([AB])(\d{4,5})$/, 'MTC-$1$2');
+    // Correo, ID temporal del aspirante o CURP del profesor (identificadorAcceso)
     const u = await this.prisma.usuario.findFirst({ where: { OR: [{ correo: usuario }, { identificadorAcceso: acceso }], activo: true }, include: { aspirante: { select: { correo: true } } } });
     // Aspirantes cuya cuenta usa un correo interno: se manda al correo que registraron en su solicitud
-    const destino = correoReal(u?.correo) ?? correoReal(u?.aspirante?.correo);
-    if (!u || !destino) return { ok: true };
+    const destino = correoConfigurado() ? (correoReal(u?.correo) ?? correoReal(u?.aspirante?.correo)) : undefined;
+    if (u && !destino) {
+      // Sin correo (o sin correo registrado): la solicitud le aparece al Administrador para que le dé una temporal
+      const reciente = await this.prisma.eventoBitacora.findFirst({ where: { entidad: 'Acceso', entidadId: u.id, accion: SOLICITUD_ADMIN, creadoEn: { gt: new Date(Date.now() - 10 * 60_000) } } });
+      if (!reciente) await this.prisma.eventoBitacora.create({ data: { entidad: 'Acceso', entidadId: u.id, accion: SOLICITUD_ADMIN, actor: u.nombre, detalle: { ip } } });
+    }
+    if (!u || !destino) return { ok: true, via };
     // Un enlace a la vez: si se pidió hace menos de 2 minutos, no se manda otro
     const reciente = await this.prisma.tokenRecuperacion.findFirst({ where: { usuarioId: u.id, usadoEn: null, creadoEn: { gt: new Date(Date.now() - 2 * 60_000) } } });
-    if (reciente) return { ok: true };
+    if (reciente) return { ok: true, via };
     const token = randomBytes(32).toString('base64url');
     await this.prisma.tokenRecuperacion.updateMany({ where: { usuarioId: u.id, usadoEn: null }, data: { usadoEn: new Date() } });
     await this.prisma.tokenRecuperacion.create({ data: { usuarioId: u.id, hashToken: hashToken(token), expiraEn: new Date(Date.now() + VIGENCIA_ENLACE_MIN * 60_000) } });
@@ -80,7 +88,7 @@ export class AuthController {
       texto: `Hola, ${u.nombre}:\n\nRecibimos una solicitud para restablecer la contraseña de tu cuenta de SIGAP${u.identificadorAcceso && u.area === 'ASPIRANTES' ? ` (usuario ${u.identificadorAcceso})` : ''}. El enlace sirve una sola vez y vence en ${VIGENCIA_ENLACE_MIN} minutos.\n\nSi no lo pediste, ignora este correo: tu contraseña no cambiará.`,
       boton: { texto: 'Restablecer mi contraseña', url: `${urlSigap()}/restablecer-contrasena?token=${token}` },
     }).catch((e: unknown) => this.log.error(`No se pudo enviar el correo a la cuenta ${u.id}: ${e instanceof Error ? e.message : String(e)}`));
-    return { ok: true };
+    return { ok: true, via };
   }
 
   /** Cambia la contraseña con el enlace que llegó por correo (una sola vez, antes de que venza). */

@@ -1,9 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, KeyRound, Loader2, Search, ShieldAlert, UserPlus, UserRoundCheck, UserRoundX } from "lucide-react";
+import { BellRing, Check, Copy, KeyRound, Loader2, Search, ShieldAlert, UserPlus, UserRoundCheck, UserRoundX, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
+
+/** Quien pidió restablecer su contraseña con «¿Olvidaste tu contraseña?» y aún no se atiende. */
+type Solicitud = { id: string; nombre: string; correo: string; acceso: string; area: string; el: string; veces: number };
+const haceCuanto = (iso: string) => {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "hace un momento";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
 
 type Cuenta = {
   id: string;
@@ -137,6 +148,7 @@ export function CuentasServidor({ alcance }: { alcance: "admin" | "posgrado" }) 
   const [creando, setCreando] = useState(false);
   const admin = alcance === "admin";
 
+  const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [version, setVersion] = useState(0);
   const cargar = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
@@ -148,6 +160,30 @@ export function CuentasServidor({ alcance }: { alcance: "admin" | "posgrado" }) 
       vigente = false;
     };
   }, [version]);
+  // Solicitudes de restablecimiento: se revisan al abrir y cada minuto, para que el aviso aparezca sin recargar
+  useEffect(() => {
+    if (!admin) return;
+    let vigente = true;
+    const revisar = () =>
+      api<Solicitud[]>("/usuarios/solicitudes")
+        .then((r) => vigente && setSolicitudes(r))
+        .catch(() => undefined);
+    void revisar();
+    const t = setInterval(revisar, 60_000);
+    return () => {
+      vigente = false;
+      clearInterval(t);
+    };
+  }, [admin, version]);
+  const descartar = async (s: Solicitud) => {
+    if (!window.confirm(`¿Descartar la solicitud de ${s.nombre}? Hazlo solo si ya lo atendiste por otro medio o no fue esa persona quien la pidió.`)) return;
+    try {
+      await api(`/usuarios/${s.id}/descartar-solicitud`, { metodo: "POST", cuerpo: {} });
+      cargar();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo descartar");
+    }
+  };
 
   const visibles = useMemo(() => {
     const q = busca
@@ -202,6 +238,43 @@ export function CuentasServidor({ alcance }: { alcance: "admin" | "posgrado" }) 
   return (
     <div className="space-y-5">
       {entregada && <TemporalEntregada e={entregada} cerrar={() => setEntregada(null)} />}
+      {admin && solicitudes.length > 0 && (
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" aria-live="polite">
+          <p className="flex items-center gap-2 font-semibold">
+            <BellRing size={16} /> {solicitudes.length === 1 ? "1 persona pidió" : `${solicitudes.length} personas pidieron`} restablecer su contraseña
+          </p>
+          <p className="mt-1 text-amber-900">
+            Lo pidieron con «¿Olvidaste tu contraseña?». Antes de restablecer, confirma que es esa persona (por ejemplo, que te escriba desde su correo registrado) y
+            entrégale la contraseña temporal por un medio seguro.
+          </p>
+          <ul className="mt-3 divide-y divide-amber-200 rounded-lg border border-amber-200 bg-white">
+            {solicitudes.map((s) => {
+              const c = cuentas?.find((x) => x.id === s.id);
+              return (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="font-medium text-gray-900">{s.nombre}</span>
+                    <span className="block text-xs text-gray-600">
+                      {AREA[s.area] ?? s.area}
+                      {s.acceso ? ` · ${s.acceso}` : ""}
+                      {s.correo ? ` · ${s.correo}` : ""} · {haceCuanto(s.el)}
+                      {s.veces > 1 ? ` · lo pidió ${s.veces} veces` : ""}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <button type="button" className={`${botonPrimario} py-1.5`} disabled={!c} onClick={() => c && setConfirmar({ c, accion: "restablecer" })}>
+                      <KeyRound size={14} /> Restablecer contraseña
+                    </button>
+                    <button type="button" className={`${botonSecundario} py-1.5`} onClick={() => void descartar(s)} title="Quitar del aviso sin restablecer">
+                      <X size={14} /> Descartar
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {error && (
         <Aviso tono="error" titulo="No se pudo completar">
           {error}

@@ -84,7 +84,7 @@ function Servidor() {
     <>
       <PageHeader titulo="Administración" subtitulo="Cuentas del personal y accesos a SIGAP" />
       <Aviso tono="info" titulo="Restablecer contraseñas">
-        Si alguien del personal olvidó su contraseña, confirma que es esa persona quien lo pide y usa “Restablecer contraseña”: se le genera una temporal que se muestra una sola vez y debe cambiarla al entrar. Los profesores también los puede atender el Departamento de Posgrado.
+        Si alguien del personal olvidó su contraseña, confirma que es esa persona quien lo pide y usa “Restablecer contraseña”: se le genera una temporal que se muestra una sola vez y debe cambiarla al entrar. Solo el Administrador puede restablecer contraseñas; quien la pidió con “¿Olvidaste tu contraseña?” aparece en el aviso amarillo de abajo.
       </Aviso>
       <div className="mt-5">
         <CuentasServidor alcance="admin" />

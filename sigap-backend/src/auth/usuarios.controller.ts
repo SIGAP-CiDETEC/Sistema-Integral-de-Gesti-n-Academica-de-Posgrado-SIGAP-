@@ -4,6 +4,7 @@ import { hash } from 'bcryptjs';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsString, MaxLength, MinLength } from 'class-validator';
 import { AreaPersonal } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SOLICITUD_ADMIN } from './solicitudes';
 import { AuthGuard, Areas, type UsuarioSesion } from './auth.guard';
 
 type Req_ = { usuario: UsuarioSesion };
@@ -85,6 +86,60 @@ export class UsuariosController {
       ultimoAcceso: c.ultimoAccesoEn?.toISOString() ?? null,
       yo: c.id === r.usuario.id,
     }));
+  }
+
+  /**
+   * Quién pidió restablecer su contraseña y aún no se atiende (mientras no hay correo). Se considera atendida cuando el
+   * Administrador la restablece o la descarta, o cuando la persona cambia su contraseña.
+   */
+  @Get('solicitudes')
+  @Areas('ADMINISTRADOR')
+  async solicitudes() {
+    const desde = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const pedidas = await this.prisma.eventoBitacora.findMany({ where: { entidad: 'Acceso', accion: SOLICITUD_ADMIN, creadoEn: { gte: desde } }, orderBy: { creadoEn: 'asc' } });
+    if (!pedidas.length) return [];
+    const ids = [...new Set(pedidas.map((e) => e.entidadId))];
+    const despues = await this.prisma.eventoBitacora.findMany({
+      where: {
+        entidadId: { in: ids },
+        creadoEn: { gte: pedidas[0].creadoEn },
+        OR: [
+          { entidad: 'Usuario', accion: { startsWith: 'Restableció la contraseña' } },
+          { entidad: 'Usuario', accion: { startsWith: 'Descartó la solicitud' } },
+          { entidad: 'Acceso', accion: { in: ['Cambió su contraseña', 'Restableció su contraseña con el enlace del correo'] } },
+        ],
+      },
+      select: { entidadId: true, creadoEn: true },
+    });
+    const cuentas = new Map((await this.prisma.usuario.findMany({ where: { id: { in: ids }, activo: true } })).map((c) => [c.id, c]));
+    return ids
+      .map((id) => {
+        const atendida = despues.filter((e) => e.entidadId === id).reduce((m, e) => (e.creadoEn > m ? e.creadoEn : m), new Date(0));
+        const pendientes = pedidas.filter((e) => e.entidadId === id && e.creadoEn > atendida);
+        const c = cuentas.get(id);
+        if (!pendientes.length || !c) return null;
+        return {
+          id,
+          nombre: c.nombre,
+          correo: c.correo.endsWith('.sigap.local') ? '' : c.correo,
+          acceso: c.identificadorAcceso ?? '',
+          area: c.area,
+          el: pendientes[pendientes.length - 1].creadoEn.toISOString(),
+          veces: pendientes.length,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
+      .sort((a, b) => b.el.localeCompare(a.el));
+  }
+
+  @Post(':id/descartar-solicitud')
+  @HttpCode(200)
+  @Areas('ADMINISTRADOR')
+  async descartar(@Param('id') id: string, @Req() r: Req_) {
+    const c = await this.prisma.usuario.findUnique({ where: { id } });
+    if (!c) throw new NotFoundException('Cuenta no encontrada');
+    await this.registrar(c.id, r.usuario.nombre, `Descartó la solicitud de restablecimiento de contraseña de ${c.nombre}`);
+    return { ok: true };
   }
 
   @Post(':id/restablecer')
