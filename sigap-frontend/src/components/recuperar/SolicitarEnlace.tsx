@@ -32,7 +32,7 @@ export function SolicitarEnlace() {
         <UserCheck size={20} className="mt-0.5 shrink-0" />
         <p>
           Si <b>{usuario.trim()}</b> corresponde a una cuenta de SIGAP, tu solicitud ya le aparece al <b>Administrador</b>. Te dará una contraseña temporal y, al
-          entrar, SIGAP te pedirá crear una nueva. Para confirmar que eres tú, escríbele también desde tu correo registrado (abajo).
+          entrar, SIGAP te pedirá crear una nueva. Antes de dártela puede pedirte confirmar que eres tú.
         </p>
       </div>
     );

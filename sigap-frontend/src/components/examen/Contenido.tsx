@@ -6,6 +6,13 @@ import renderMathInElement from "katex/contrib/auto-render";
 import "katex/dist/katex.min.css";
 
 /**
+ * Ajusta LaTeX que acepta Moodle (MathJax) pero no KaTeX. Ej.: `\begin{array}{c.c}` (con punto entre columnas) hace
+ * que KaTeX muestre el código en rojo; las alineaciones válidas son l, c, r, | y :.
+ */
+export const latexCompatible = (html: string) =>
+  html.replace(/\\begin\{array\}\{([^}]*)\}/g, (_, cols: string) => `\\begin{array}{${cols.replace(/[^lcr|:]/g, "") || "c"}}`);
+
+/**
  * Muestra el HTML de una pregunta (enunciado, opción o retroalimentación) de forma segura y con fórmulas:
  * \( … \) en línea y $$ … $$ o \[ … \] en bloque (como en Moodle).
  */
@@ -14,7 +21,7 @@ export function Contenido({ html, className = "", como: Etiqueta = "div" }: { ht
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.innerHTML = DOMPurify.sanitize(html, { FORBID_TAGS: ["style", "form", "input", "button", "iframe"], FORBID_ATTR: ["style"] });
+    el.innerHTML = DOMPurify.sanitize(latexCompatible(html), { FORBID_TAGS: ["style", "form", "input", "button", "iframe"], FORBID_ATTR: ["style"] });
     renderMathInElement(el, {
       delimiters: [
         { left: "$$", right: "$$", display: true },

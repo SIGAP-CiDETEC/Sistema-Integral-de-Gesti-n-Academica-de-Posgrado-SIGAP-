@@ -244,7 +244,7 @@ export function CuentasServidor({ alcance }: { alcance: "admin" | "posgrado" }) 
             <BellRing size={16} /> {solicitudes.length === 1 ? "1 persona pidió" : `${solicitudes.length} personas pidieron`} restablecer su contraseña
           </p>
           <p className="mt-1 text-amber-900">
-            Lo pidieron con «¿Olvidaste tu contraseña?». Antes de restablecer, confirma que es esa persona (por ejemplo, que te escriba desde su correo registrado) y
+            Lo pidieron con «¿Olvidaste tu contraseña?». Antes de restablecer, confirma que es esa persona (por ejemplo, por teléfono, en persona o por su correo registrado) y
             entrégale la contraseña temporal por un medio seguro.
           </p>
           <ul className="mt-3 divide-y divide-amber-200 rounded-lg border border-amber-200 bg-white">

@@ -41,7 +41,8 @@ export type Area = keyof typeof AREAS;
 export const CORREO_POSGRADO = "posgrado.cidetec@ipn.mx";
 
 /** A quién escribe quien olvidó su contraseña y no le llega el enlace por correo (el Administrador de SIGAP). */
-export const CONTACTO_CONTRASENAS = { nombre: "el Administrador de SIGAP", correo: "sigap.cidetec@ipn.mx" };
+/** Correo de contacto para ayuda con la contraseña (Subdirección Académica). */
+export const CONTACTO_CONTRASENAS = { nombre: "la Subdirección Académica", correo: "sub_academ_cidetec@ipn.mx" };
 
 /** Correo de Control Escolar (UTEyCV). GENÉRICO: reemplazar por el oficial cuando se conozca. */
 export const CORREO_UTEYCV = "uteycv.cidetec@ipn.mx";
