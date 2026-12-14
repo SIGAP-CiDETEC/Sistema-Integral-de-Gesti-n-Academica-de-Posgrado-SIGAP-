@@ -11,6 +11,7 @@ import {
   Bell,
   CalendarCog,
   ClipboardList,
+  ClipboardCheck,
   GraduationCap,
   Scale,
   FileText,
@@ -52,6 +53,7 @@ const ICONS: Record<IconName, React.ComponentType<LucideProps>> = {
   panorama: ChartPie,
   archivo: Archive,
   examen: FileQuestion,
+  encuesta: ClipboardCheck,
 };
 
 export function NavIcon({ name, ...props }: { name: IconName } & LucideProps) {

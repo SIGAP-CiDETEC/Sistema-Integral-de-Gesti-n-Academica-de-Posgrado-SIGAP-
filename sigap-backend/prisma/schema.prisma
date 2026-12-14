@@ -843,3 +843,17 @@ model ActaSip12 {
 
   @@unique([periodo, clave])
 }
+
+/// Respuesta anónima de la evaluación docente (encuesta que contestan los alumnos al final del semestre). No guarda
+/// quién contestó: solo el periodo, el curso evaluado (programa + unidad de aprendizaje + docente, del preacta) y los
+/// valores. La configuración (instrumento y cursos) vive en Almacen «evaluacion-docente».
+model RespuestaEvaluacionDocente {
+  id       String   @id @default(cuid())
+  /// "B26"
+  periodo  String
+  cursoId  String
+  valores  Json
+  creadoEn DateTime @default(now())
+
+  @@index([periodo, cursoId])
+}

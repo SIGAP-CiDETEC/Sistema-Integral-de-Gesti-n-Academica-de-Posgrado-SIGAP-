@@ -49,7 +49,7 @@ export function Sidebar({ rol }: { rol: Rol }) {
 
   // La ruta raíz del rol (/aspirante) solo se marca activa si coincide exacto
   const esActivo = (href: string) =>
-    href === items[0].href ? pathname === href : pathname.startsWith(href);
+    href === items[0].href ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <>

@@ -31,7 +31,8 @@ export type IconName =
   | "calendario"
   | "panorama"
   | "archivo"
-  | "examen";
+  | "examen"
+  | "encuesta";
 
 export type NavItem = { label: string; href: string; icon: IconName };
 
@@ -80,6 +81,7 @@ export const NAV: Record<Rol, NavItem[]> = {
     { label: "Inicio del aspirante", href: "/posgrado/inicio-aspirante", icon: "contenido" },
     { label: "Convocatorias y calendario", href: "/posgrado/calendario", icon: "calendario" },
     { label: "Archivo", href: "/posgrado/archivo", icon: "archivo" },
+    { label: "Evaluación docente", href: "/posgrado/evaluacion-docente", icon: "encuesta" },
     { label: "Bitácora", href: "/posgrado/bitacora", icon: "bitacora" },
   ],
   // Control Escolar: solo lo que le toca del proceso de admisión
@@ -94,6 +96,7 @@ export const NAV: Record<Rol, NavItem[]> = {
     { label: "Aspirantes", href: "/subdireccion/aspirantes", icon: "expedientes" },
     { label: "Seminario de inducción", href: "/subdireccion/seminario", icon: "calendario" },
     { label: "Examen en línea", href: "/subdireccion/examen", icon: "examen" },
+    { label: "Evaluación docente", href: "/subdireccion/evaluacion-docente", icon: "encuesta" },
     { label: "Bitácora", href: "/subdireccion/bitacora", icon: "bitacora" },
   ],
   // Profesores: eligen entrevistas (acta MTC-EC) y califican los grupos del propedéutico que imparten
@@ -149,6 +152,7 @@ export const NAV_SERVIDOR: Partial<Record<Rol, NavItem[]>> = {
     { label: "Aspirantes", href: "/subdireccion/aspirantes", icon: "expedientes" },
     { label: "Seminario de inducción", href: "/subdireccion/seminario", icon: "calendario" },
     { label: "Examen en línea", href: "/subdireccion/examen", icon: "examen" },
+    { label: "Evaluación docente", href: "/subdireccion/evaluacion-docente", icon: "encuesta" },
     { label: "Bitácora", href: "/subdireccion/bitacora", icon: "bitacora" },
   ],
 };

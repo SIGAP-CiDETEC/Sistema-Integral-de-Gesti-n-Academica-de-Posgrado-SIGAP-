@@ -12,12 +12,13 @@ En producción está en el servidor institucional **https://virtual.cidetec.ipn.
 2. [Cómo funciona](#cómo-funciona)
 3. [Usuarios y permisos](#usuarios-y-permisos)
 4. [Examen de admisión en línea](#examen-de-admisión-en-línea)
-5. [Cómo se implementó](#cómo-se-implementó)
-6. [Estructura del repositorio](#estructura-del-repositorio)
-7. [Ejecutar en una computadora](#ejecutar-en-una-computadora)
-8. [Despliegue y actualización](#despliegue-y-actualización)
-9. [Seguridad y datos personales](#seguridad-y-datos-personales)
-10. [Estado y alcance](#estado-y-alcance)
+5. [Evaluación docente](#evaluación-docente)
+6. [Cómo se implementó](#cómo-se-implementó)
+7. [Estructura del repositorio](#estructura-del-repositorio)
+8. [Ejecutar en una computadora](#ejecutar-en-una-computadora)
+9. [Despliegue y actualización](#despliegue-y-actualización)
+10. [Seguridad y datos personales](#seguridad-y-datos-personales)
+11. [Estado y alcance](#estado-y-alcance)
 
 ---
 
@@ -76,6 +77,17 @@ Módulo para las áreas de **Matemáticas Discretas y Continuas** y **Programaci
 - **Calificación automática** en el servidor al entregar; la calificación **pasa sola a Calificaciones**.
 - **Ver examen:** Posgrado y Subdirección ven cada pregunta, lo que contestó el aspirante, la respuesta correcta y los puntos, para atender aclaraciones. Si un examen se **reinicia** por una falla técnica, el intento anterior se conserva.
 
+## Evaluación docente
+
+Encuesta que contestan los alumnos inscritos al final de cada semestre para evaluar a cada docente en cada unidad de aprendizaje (reemplaza el formulario de Microsoft Forms):
+
+- **Unidades de aprendizaje desde el preacta:** Posgrado sube el preacta grupal (PDF) y SIGAP toma de cada acta el programa, la unidad de aprendizaje, su clave y el docente, y cuenta a los alumnos inscritos. La **Reinscripción semestral** no se toma como unidad de aprendizaje. El PDF se lee en el navegador y los nombres de los alumnos no se guardan.
+- **Formulario editable** por Posgrado (secciones, preguntas, escalas de 2 a 10 puntos con sus etiquetas, Sí/No, 0 a 10, lista de opciones y texto libre), con el instrumento A26 como punto de partida. Con respuestas guardadas solo se puede corregir la redacción.
+- **Enlace público** `/evaluacion-docente`: el alumno elige programa y «Asignatura - Profesor» y contesta, sin iniciar sesión. Es **anónima**: solo se guarda el curso evaluado y las respuestas.
+- **Resultados** (Posgrado y Subdirección): promedio de 0 a 10 por categoría de cada unidad de aprendizaje (escala de 1 a N convertida en proporción: en la de 1 a 5, el valor × 2; Sí = 10, No = 0), evaluación global, alumnos que contestaron contra inscritos, observaciones y CSV.
+- **Oficios en PDF:** informe de resultados con gráficas por programa para cada docente evaluado y oficio para quien no tuvo respuestas.
+- Cuando los alumnos tengan cuenta en SIGAP con sus inscripciones, la encuesta les aparecerá en su sesión con sus propias materias en lugar del enlace.
+
 ## Cómo se implementó
 
 ### Arquitectura
@@ -117,6 +129,7 @@ sigap-backend/            API (NestJS)
   src/auth/               Inicio de sesión, recuperación de contraseña, cuentas, guardia de permisos
   src/admision/           Registro, portal del aspirante, proceso, entrevistas, actas, seminario, almacén
   src/examen/             Banco, aplicación, calificación y revisión del examen en línea
+  src/evaluacion-docente/ Evaluación docente: encuesta pública anónima, configuración y respuestas
   src/correo/             Envío de correos (Mailjet)
   src/carga/              Scripts de carga y mantenimiento (datos reales, cuentas, demostración)
   prisma/schema.prisma    Modelo de datos
@@ -181,9 +194,9 @@ El script descarga el código, instala dependencias, compila, aplica migraciones
 
 ## Estado y alcance
 
-- **En operación** en el servidor del CIDETEC: módulos de aspirante, Departamento de Posgrado, profesores, Subdirección Académica, Coordinador del programa y Administrador, incluidos el examen en línea y las actas SIP-12 firmadas.
+- **En operación** en el servidor del CIDETEC: módulos de aspirante, Departamento de Posgrado, profesores, Subdirección Académica, Coordinador del programa y Administrador, incluidos el examen en línea, las actas SIP-12 firmadas y la evaluación docente.
 - **Solo en la demostración:** UTEyCV (inscripciones) y portal del alumno.
-- **Fuera del alcance de esta etapa:** integración con SICEP y Control Escolar, inscripción y reinscripción, tesis, nombramientos y evaluación docente.
+- **Fuera del alcance de esta etapa:** integración con SICEP y Control Escolar, inscripción y reinscripción, tesis y nombramientos.
 
 ---
 

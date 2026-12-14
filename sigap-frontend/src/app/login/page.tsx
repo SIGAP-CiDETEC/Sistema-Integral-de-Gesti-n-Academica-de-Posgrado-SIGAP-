@@ -137,7 +137,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
               />
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              {MODO_API ? `Personal: correo institucional. Aspirantes: tu ID temporal (por ejemplo MTC-A2701) y la contraseña temporal que te envió Posgrado.${DEMO_ASPIRANTES ? " Para la demostración: ID de aspirante (ASP-2026-001) o número de registro (B260842)." : ""}` : "Correo institucional, ID temporal de aspirante o número de registro (alumnos)."}
+              {MODO_API ? `Personal: correo institucional. Aspirantes: tu ID temporal (por ejemplo MTC-A2701).${DEMO_ASPIRANTES ? " Para la demostración: ID de aspirante (ASP-2026-001) o número de registro (B260842)." : ""}` : "Correo institucional, ID temporal de aspirante o número de registro (alumnos)."}
             </p>
           </div>
 
