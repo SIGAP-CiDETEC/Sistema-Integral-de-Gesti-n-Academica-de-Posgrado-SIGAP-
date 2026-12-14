@@ -319,6 +319,8 @@ export type AspiranteP = {
   turnadoUteycv?: string;
   /** Formatos firmados recibidos (SIP-02, SIP-05…) */
   formatos: Record<string, boolean>;
+  /** Se registró en el formulario de SIGAP: su cuestionario de entrevista colegiada se arma con sus respuestas. */
+  cuestionarioEnLinea?: boolean;
   /** true = es el aspirante que se llenó en este navegador */
   enVivo?: boolean;
   /** Dedicación que ELIGIÓ el admitido al llenar su SIP-04 (RN-10) */

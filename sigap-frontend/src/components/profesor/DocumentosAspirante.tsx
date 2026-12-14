@@ -7,6 +7,7 @@ import { Tarjeta } from "@/components/posgrado/ui";
 import { generarPdfRegistro } from "@/lib/pdf/registro";
 import type { AspiranteP } from "@/lib/posgrado/datos";
 import { ArchivoServidor } from "@/components/ArchivoServidor";
+import { CuestionarioEnLinea } from "@/components/CuestionarioEnLinea";
 import { MODO_API } from "@/lib/api";
 
 /** Documento que recibe el profesor al integrarse a los profesores entrevistadores: el registro del aspirante (PDF del primer formulario). */
@@ -23,7 +24,7 @@ function DocumentosServidor({ a }: { a: AspiranteP }) {
   const docs = [
     { id: "sip-02", nombre: "Currículum vitae (SIP-02)", detalle: "Formación, experiencia e intereses del aspirante, para preparar la entrevista." },
     { id: "cuestionario", nombre: "Cuestionario de entrevista colegiada", detalle: "Lo que respondió el aspirante en el formulario de la entrevista (datos, formación, experiencia, personalidad)." },
-  ].filter((d) => a.formatos[d.id]);
+  ].filter((d) => a.formatos[d.id] || (d.id === "cuestionario" && a.cuestionarioEnLinea));
   return (
     <Tarjeta titulo="Documentos del aspirante">
       {docs.length ? (
@@ -37,7 +38,7 @@ function DocumentosServidor({ a }: { a: AspiranteP }) {
                   <span className="text-xs text-gray-500">{d.detalle}</span>
                 </span>
               </span>
-              <ArchivoServidor ruta={`/aspirantes/${a.id}/documentos/${d.id}`} texto="Ver PDF" />
+              {a.formatos[d.id] ? <ArchivoServidor ruta={`/aspirantes/${a.id}/documentos/${d.id}`} texto="Ver PDF" /> : <CuestionarioEnLinea folio={a.id} />}
             </li>
           ))}
         </ul>

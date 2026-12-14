@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { CalendarClock, CheckCircle2, Circle, FileText, History, Mail, ShieldAlert, Upload, Wand2, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { ArchivoServidor } from "@/components/ArchivoServidor";
+import { CuestionarioEnLinea } from "@/components/CuestionarioEnLinea";
 import { MODO_API } from "@/lib/api";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { Aviso, EtiquetaBandeja, EtiquetaDoc, Migas, Tarjeta, botonPeligro, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
@@ -341,11 +342,17 @@ export default function RevisionExpediente({ params }: PageProps<"/posgrado/aspi
 
           <Tarjeta titulo="Formatos firmados recibidos">
             <ul className="space-y-2 text-sm">
-              {FORMATOS.filter((f) => f.id !== "cuestionario" || a.formatos[f.id] || !MODO_API).map((f) => (
-                <li key={f.id} className={`flex flex-wrap items-center justify-between gap-2 ${a.formatos[f.id] ? "text-emerald-700" : "text-gray-500"}`}>
+              {FORMATOS.filter((f) => f.id !== "cuestionario" || a.formatos[f.id] || a.cuestionarioEnLinea || !MODO_API).map((f) => (
+                <li key={f.id} className={`flex flex-wrap items-center justify-between gap-2 ${a.formatos[f.id] || (MODO_API && f.id === "cuestionario" && a.cuestionarioEnLinea) ? "text-emerald-700" : "text-gray-500"}`}>
                   <span className="flex items-center gap-2">
-                    {a.formatos[f.id] ? <CheckCircle2 size={15} /> : <Circle size={15} />} {f.t}
+                    {a.formatos[f.id] || (MODO_API && f.id === "cuestionario" && a.cuestionarioEnLinea) ? <CheckCircle2 size={15} /> : <Circle size={15} />} {f.t}
                   </span>
+                  {MODO_API && f.id === "cuestionario" && !a.formatos[f.id] && a.cuestionarioEnLinea && (
+                    <CuestionarioEnLinea
+                      folio={a.id}
+                      className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-800 hover:bg-gray-50"
+                    />
+                  )}
                   {MODO_API && a.formatos[f.id] && (
                     <ArchivoServidor
                       ruta={`/aspirantes/${a.id}/documentos/${f.id}`}

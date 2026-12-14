@@ -211,6 +211,12 @@ export class AdmisionController {
     res.sendFile(rutaAlmacen(ruta));
   }
 
+  @Get('aspirantes/:folio/registro')
+  @Areas('POSGRADO', 'SUBDIRECCION', 'PROFESORES')
+  respuestasRegistro(@Param('folio') f: string, @Req() r: Req_) {
+    return this.s.respuestasRegistro(this.folio(f), r.usuario);
+  }
+
   @Get('aspirantes/:folio/documentos/:clave')
   @Areas('POSGRADO', 'SUBDIRECCION', 'PROFESORES')
   async documento(@Param('folio') f: string, @Param('clave') clave: string, @Req() r: Req_, @Res() res: Response) {

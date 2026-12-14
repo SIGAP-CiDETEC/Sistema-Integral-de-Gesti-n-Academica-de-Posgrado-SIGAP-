@@ -109,6 +109,9 @@ export class AdmisionService {
             }))
         : [],
       formatos: completo ? Object.fromEntries(p.documentos.filter((d) => FORMATOS_PDF.includes(d.catalogo.clave) && d.nombreArchivo).map((d) => [d.catalogo.clave, true])) : {},
+      // Se registró en el formulario de SIGAP: su cuestionario de entrevista colegiada se arma con sus respuestas
+      // (GET /aspirantes/:folio/registro), porque no hay un PDF subido como en la carga inicial
+      ...(completo && ((p.expediente ?? {}) as { enLinea?: boolean }).enLinea ? { cuestionarioEnLinea: true } : {}),
       evaluacion: { grupos: {} },
       entrevista: e
         ? {
@@ -692,6 +695,16 @@ export class AdmisionService {
       await this.bitacora(folio, u.nombre, `Rechazó el acta MTC-EC firmada (${acta.firmadaArchivoNombre}): ${motivo}. Los profesores entrevistadores deben volver a subirla`);
     }
     return this.aFront(await this.postulacion(folio), 'completa');
+  }
+
+  /**
+   * Respuestas del formulario de registro de quien se registró en SIGAP, para armar su cuestionario de entrevista
+   * colegiada en PDF. Mismo acceso que el cuestionario subido: Posgrado, Subdirección y los profesores entrevistadores.
+   */
+  async respuestasRegistro(folio: string, u: UsuarioSesion) {
+    const p = await this.puedeVerArchivos(folio, u, 'cuestionario');
+    if (!((p.expediente ?? {}) as { enLinea?: boolean }).enLinea) throw new NotFoundException('Este aspirante no se registró en el formulario de SIGAP');
+    return { folio: p.folio, respuestas: (p.respuestasRegistro ?? {}) as Record<string, unknown> };
   }
 
   // ---------- Archivos ----------
