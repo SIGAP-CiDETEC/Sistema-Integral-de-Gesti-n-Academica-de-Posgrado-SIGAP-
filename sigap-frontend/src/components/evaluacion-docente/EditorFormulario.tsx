@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AlignLeft, ArrowDown, ArrowUp, CheckSquare, ChevronDown, CopyPlus, Eye, Gauge, ListOrdered, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { AlignLeft, ArrowDown, ArrowUp, CheckSquare, ChevronDown, CopyPlus, Eye, Gauge, ListOrdered, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Aviso, botonSecundario, inputBase } from "@/components/posgrado/ui";
-import { INSTRUMENTO_BASE, type Instrumento, type PeriodoED, type Pregunta, type Seccion, type TipoPregunta } from "@/lib/evaluacion-docente/tipos";
+import { type Instrumento, type PeriodoED, type Pregunta, type Seccion, type TipoPregunta } from "@/lib/evaluacion-docente/tipos";
 import { PreguntaForm, SeccionForm } from "./EncuestaPublica";
 
 const nuevoId = (pre: string) => `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -103,15 +103,6 @@ export function EditorFormulario({ p, respuestas, onChange }: { p: PeriodoED; re
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600">Haz clic en cualquier pregunta para editarla. Los cambios se guardan con el botón «Guardar».</p>
         <div className="flex gap-2">
-          {!fijo && (
-            <button
-              type="button"
-              onClick={() => window.confirm("¿Reemplazar todo el formulario por el instrumento del semestre A26?") && ponerIns(structuredClone(INSTRUMENTO_BASE))}
-              className={botonSecundario}
-            >
-              <RotateCcw size={15} /> Instrumento A26
-            </button>
-          )}
           <button type="button" onClick={() => setVista(true)} className={botonSecundario}>
             <Eye size={15} /> Vista previa
           </button>
