@@ -35,6 +35,14 @@ const yaElegida = (ev: Evaluacion, etapa: string) => !!ev.modalidad && (!!ev.con
 const clave = (m: string, g: string) => `${m}|${g}`;
 /** Bloqueo para que dos aspirantes no tomen al mismo tiempo el último lugar de un grupo. */
 const BLOQUEO_CUPO = 4207;
+/**
+ * Los cursos propedéuticos ya empezaron (hoy, en la Ciudad de México, es posterior a su fecha de inicio): quien llega
+ * a la evaluación después (p. ej. una convocatoria extemporánea) solo puede elegir el examen.
+ */
+const propedeuticoCerrado = (cfg: Config | null) => {
+  const inicio = cfg?.propedeutico?.inicio?.slice(0, 10);
+  return !!inicio && new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) > inicio;
+};
 const ETAPA_EVALUACION: string[] = ['EN_EVALUACION', 'ESPERANDO_RESOLUCION', 'ADMITIDA', 'NO_ADMITIDA', 'CONCLUIDA'];
 
 /**
@@ -93,14 +101,15 @@ export class PortalService {
     // Elegida por el aspirante (confirmadaEl) o registrada por Posgrado durante la evaluación
     const elegida = yaElegida(ev, a.etapa);
     // Puede elegir cuando ya tiene dictamen de la entrevista colegiada (validado por Posgrado) y no ha concluido
-    const puedeElegir = !elegida && a.etapa === 'evaluacion' && !a.concluido && !!cfg?.materias?.length;
+    const cerrado = propedeuticoCerrado(cfg);
+    const puedeElegir = !elegida && a.etapa === 'evaluacion' && !a.concluido && (!!cfg?.materias?.length || (!!cfg && cerrado));
     const motivo = elegida
       ? undefined
       : a.concluido
         ? 'Tu proceso de admisión en esta convocatoria ya concluyó.'
         : a.etapa !== 'evaluacion'
           ? 'Podrás elegir cuando concluya tu entrevista colegiada y el Departamento de Posgrado registre su dictamen.'
-          : !cfg?.materias?.length
+          : !cfg || (!cfg.materias?.length && !cerrado)
             ? 'El Departamento de Posgrado aún no publica los horarios de los cursos y del examen.'
             : undefined;
     const ocupados = cfg?.materias?.length && !elegida ? await this.ocupados(this.prisma, p.id) : new Map<string, number>();
@@ -139,6 +148,7 @@ export class PortalService {
       config: cfg
         ? {
             propedeutico: cfg.propedeutico,
+            propedeuticoCerrado: cerrado,
             examen: cfg.examen,
             materias: (cfg.materias ?? []).map((m) => ({
               id: m.id,
@@ -191,10 +201,12 @@ export class PortalService {
     if (a.etapa !== 'evaluacion' || a.concluido) throw new BadRequestException('Aún no puedes elegir tu evaluación');
     if (!['propedeutico', 'examen'].includes(d.modalidad)) throw new BadRequestException('Elige cursos propedéuticos o examen');
     const cfg = await this.config();
-    if (!cfg?.materias?.length) throw new BadRequestException('El Departamento de Posgrado aún no publica los horarios');
+    if (!cfg || (d.modalidad === 'propedeutico' && !cfg.materias?.length)) throw new BadRequestException('El Departamento de Posgrado aún no publica los horarios');
+    if (d.modalidad === 'propedeutico' && propedeuticoCerrado(cfg))
+      throw new BadRequestException('Los cursos propedéuticos ya iniciaron: solo puedes elegir presentar el examen de admisión.');
     const grupos: Record<string, string> = {};
     if (d.modalidad === 'propedeutico')
-      for (const m of cfg.materias) {
+      for (const m of cfg.materias ?? []) {
         const g = m.grupos.length === 1 ? m.grupos[0].id : d.grupos?.[m.id];
         if (!g || !m.grupos.some((x) => x.id === g)) throw new BadRequestException(`Elige tu grupo de ${m.nombre ?? m.id}`);
         grupos[m.id] = g;

@@ -11,6 +11,8 @@ import { fechaLargaIso } from "@/lib/evaluacion-config";
 
 type Config = {
   propedeutico?: { inicio?: string; fin?: string; modalidad?: string; duracion?: string };
+  /** Los cursos ya iniciaron: solo se puede elegir el examen. */
+  propedeuticoCerrado?: boolean;
   examen?: { fecha?: string; hora?: string; lugar?: string };
   materias: Materia[];
 };
@@ -118,7 +120,7 @@ export function EleccionServidor() {
             <button
               type="button"
               onClick={() => setModalidad("propedeutico")}
-              disabled={sinLugar.length > 0}
+              disabled={sinLugar.length > 0 || !!yo.config?.propedeuticoCerrado}
               aria-pressed={modalidad === "propedeutico"}
               className={`rounded-xl border-2 bg-white p-5 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${modalidad === "propedeutico" ? "border-primary ring-2 ring-primary/20" : "border-gray-200 hover:border-gray-300"}`}
             >
@@ -131,7 +133,9 @@ export function EleccionServidor() {
                 {yo.config?.propedeutico?.duracion ? ` · ${yo.config.propedeutico.duracion}` : ""}
               </span>
               <span className="mt-2 block text-xs text-gray-500">Si no acreditas alguna área del curso, podrás presentar el examen de esa área.</span>
-              {sinLugar.length > 0 && (
+              {yo.config?.propedeuticoCerrado ? (
+                <span className="mt-2 block text-xs font-medium text-red-700">Los cursos propedéuticos de esta convocatoria ya iniciaron. Puedes presentar solo el examen de admisión.</span>
+              ) : sinLugar.length > 0 && (
                 <span className="mt-2 block text-xs font-medium text-red-700">
                   Ya no hay lugares en {sinLugar.map((m) => m.nombre).join(" ni en ")}. Si te interesa el curso, escribe al Departamento de Posgrado.
                 </span>

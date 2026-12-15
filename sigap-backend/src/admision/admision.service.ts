@@ -46,6 +46,12 @@ const ORDEN_ETAPAS = ['registro', 'documentos', 'entrevista', 'evaluacion', 'dic
 const FORMATOS_PDF = ['sip-02', 'cuestionario'];
 const ESTADO_DOC: Record<string, string> = { APROBADO: 'aprobado', OBSERVADO: 'observado', PRORROGA: 'prorroga' };
 
+/**
+ * Estados anteriores al dictamen de la entrevista. Quien se registró en línea se queda en ENVIADA (o EN_REVISION /
+ * OBSERVADA) aunque ya tenga su entrevista: no pasa por VALIDADA como los de la carga inicial.
+ */
+export const ANTES_DEL_DICTAMEN: EstadoPostulacion[] = ['BORRADOR', 'REGISTRO_INCOMPLETO', 'ENVIADA', 'EN_REVISION', 'OBSERVADA', 'VALIDADA', 'ENTREVISTA_PROGRAMADA'];
+
 const etapaDe = (e: EstadoPostulacion) =>
   e === 'EN_EVALUACION' ? 'evaluacion' : e === 'ESPERANDO_RESOLUCION' || e === 'ADMITIDA' || e === 'NO_ADMITIDA' ? 'dictamen' : ['BORRADOR', 'REGISTRO_INCOMPLETO'].includes(e) ? 'registro' : ['ENVIADA', 'EN_REVISION', 'OBSERVADA'].includes(e) ? 'documentos' : 'entrevista';
 
@@ -73,7 +79,7 @@ export class AdmisionService {
     const e = p.entrevista;
     const acta = e?.acta;
     const firmada = acta?.firmadaSubidaEn && acta.firmadaArchivoNombre;
-    const dictamenAplicado = !!acta?.firmadaValidadaEn || (p.estado !== 'ENTREVISTA_PROGRAMADA' && p.estado !== 'VALIDADA');
+    const dictamenAplicado = !!acta?.firmadaValidadaEn || !ANTES_DEL_DICTAMEN.includes(p.estado);
     const rechazos = (acta?.firmadaRechazos ?? []) as { motivo: string; por: string; el: string; archivo: string }[];
     const ultimoRechazo = rechazos.length ? (({ motivo, por, el, archivo }) => ({ motivo, por, el, archivo }))(rechazos[rechazos.length - 1]) : undefined;
     const ultimo = [p.actualizadoEn, e?.actualizadoEn, acta?.actualizadoEn].filter(Boolean).sort((x, y) => +y! - +x!)[0] ?? p.actualizadoEn;
@@ -674,7 +680,7 @@ export class AdmisionService {
       await this.prisma.$transaction(async (tx) => {
         await tx.actaEntrevista.update({ where: { id: acta.id }, data: { firmadaValidadaEn: ahora, firmadaValidadaPor: u.nombre } });
         await tx.integranteSinodo.updateMany({ where: { entrevistaId: p.entrevista!.id }, data: { firmadoEn: ahora } });
-        if (p.estado === 'ENTREVISTA_PROGRAMADA' || p.estado === 'VALIDADA') await tx.postulacion.update({ where: { id: p.id }, data: { estado: rechazado ? 'RECHAZADA' : 'EN_EVALUACION' } });
+        if (ANTES_DEL_DICTAMEN.includes(p.estado)) await tx.postulacion.update({ where: { id: p.id }, data: { estado: rechazado ? 'RECHAZADA' : 'EN_EVALUACION' } });
       });
       await this.bitacora(folio, u.nombre, `Validó el acta MTC-EC firmada por los 3 profesores entrevistadores. Dictamen de entrevista: ${RESOLUCION[acta.resolucion!]}${rechazado ? '. El proceso queda concluido' : '; pasa a evaluación'}`);
     } else {

@@ -20,6 +20,7 @@
     "cargar-datos": "node dist/carga/cargar-datos.js",
     "aspirante-demo": "node dist/carga/aspirante-demo.js",
     "reiniciar-entrevista": "node dist/carga/reiniciar-entrevista.js",
+    "corregir-dictamen-entrevista": "node dist/carga/corregir-dictamen-entrevista.js",
     "crear-cuenta": "node dist/carga/crear-cuenta.js",
     "accesos-aspirantes": "node dist/carga/accesos-aspirantes.js",
     "cargar-profesores": "node dist/carga/cargar-profesores.js",
