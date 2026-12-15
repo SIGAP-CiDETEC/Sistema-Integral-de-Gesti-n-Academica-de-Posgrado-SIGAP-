@@ -105,6 +105,7 @@ export const NAV: Record<Rol, NavItem[]> = {
     { label: "Mis entrevistas", href: "/profesor/entrevistas", icon: "entrevistas" },
     { label: "Calificaciones del propedéutico", href: "/profesor/evaluacion", icon: "evaluacion" },
     { label: "Seminario de inducción", href: "/profesor/seminario", icon: "calendario" },
+    { label: "Mi evaluación docente", href: "/profesor/evaluacion-docente", icon: "encuesta" },
     { label: "Notificaciones", href: "/profesor/notificaciones", icon: "notificaciones" },
   ],
   // Coordinador del programa: únicamente firma las actas de los cursos propedéuticos (SIP-12)

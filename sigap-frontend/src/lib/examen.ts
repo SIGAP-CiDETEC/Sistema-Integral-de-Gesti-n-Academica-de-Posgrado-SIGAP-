@@ -707,10 +707,23 @@ function elegirRepartidas(ps: Pregunta[], n: number): Pregunta[] {
   return elegidas;
 }
 
+/** Los horarios del examen se configuran en la hora del centro de México (UTC−6; sin horario de verano desde 2022). */
+export const ZONA_EXAMEN = "America/Mexico_City";
+
+/**
+ * "2026-12-15T10:00" (hora del centro de México) → instante. Así el examen abre y cierra igual para quien lo presenta
+ * desde otro país: antes se leía con la zona horaria de su computadora.
+ */
+export function horaMexico(s: string): Date {
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) return new Date(s);
+  const [f, h = "00:00"] = s.split("T");
+  return new Date(`${f}T${h.slice(0, 5)}:00-06:00`);
+}
+
 /** Ventana de aplicación del examen de un área: antes, abierta o cerrada. */
 export function estadoVentana(c: Pick<ConfigArea, "inicio" | "fin">, ahora = new Date()) {
-  const ini = new Date(c.inicio);
-  const fin = new Date(c.fin);
+  const ini = horaMexico(c.inicio);
+  const fin = horaMexico(c.fin);
   return ahora < ini ? "antes" : ahora > fin ? "cerrada" : "abierta";
 }
 
@@ -732,7 +745,7 @@ export async function iniciarIntento(id: string, area: AreaEvalId): Promise<void
   const items = tipo ? itemsDeVersion(tipo, area, e.banco, e.config.pesos) : generarAlAzar(e.banco, area, ca.cantidades, e.config.pesos);
   if (!items.length) throw new Error(`El examen todavía no tiene preguntas de ${area === "matematicas" ? "Matemáticas" : "Programación"}. Avisa al Departamento de Posgrado.`);
   const inicio = new Date();
-  const limite = new Date(Math.min(inicio.getTime() + ca.duracionMin * 60_000, new Date(ca.fin).getTime()));
+  const limite = new Date(Math.min(inicio.getTime() + ca.duracionMin * 60_000, horaMexico(ca.fin).getTime()));
   const intento: Intento = {
     aspirante: id,
     area,

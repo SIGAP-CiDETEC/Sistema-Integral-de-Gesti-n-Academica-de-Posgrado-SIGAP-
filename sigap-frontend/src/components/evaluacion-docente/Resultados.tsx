@@ -10,6 +10,7 @@ import { borrarRespuesta, generarRespuestasPrueba, leerRespuestas } from "@/lib/
 import { descargarBlob, generarOficios, nombreArchivo } from "@/lib/evaluacion-docente/pdf";
 import { calcularPorDocente, categoriasDe, formatear, type ResultadoCurso, type ResultadoDocente } from "@/lib/evaluacion-docente/resultados";
 import { siglasPrograma, type PeriodoED, type RespuestaED } from "@/lib/evaluacion-docente/tipos";
+import { OficiosFirmados } from "./OficiosFirmados";
 
 const tono = (x: number | null) => (x === null ? "text-gray-400" : x >= 9 ? "text-emerald-700" : x >= 8 ? "text-gray-900" : x >= 7 ? "text-amber-700" : "text-red-700");
 
@@ -207,6 +208,8 @@ export function ResultadosEvaluacion({ p, puedeBorrar }: { p: PeriodoED; puedeBo
           </table>
         </div>
       </Tarjeta>
+
+      {MODO_API && <OficiosFirmados periodo={p.periodo} />}
     </div>
   );
 }

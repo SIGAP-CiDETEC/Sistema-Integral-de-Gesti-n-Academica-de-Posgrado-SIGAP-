@@ -17,6 +17,8 @@ import {
   areasHabilitadas,
   claveIntento,
   estadoVentana,
+  horaMexico,
+  ZONA_EXAMEN,
   iniciarIntento,
   registrarIncidente,
   responder,
@@ -38,8 +40,9 @@ const mmss = (ms: number) => {
   const m = Math.floor((s % 3600) / 60);
   return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
-const fechaHora = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-const hora = (s: string) => new Date(s).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+// Siempre en la hora del centro de México (también para quien lo presenta desde otro país)
+const fechaHora = (s: string) => horaMexico(s).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: ZONA_EXAMEN });
+const hora = (s: string) => horaMexico(s).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: ZONA_EXAMEN });
 const fechaLarga = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 
 /** Causas de suspensión del examen (indicaciones de la Subdirección Académica). */
@@ -156,7 +159,7 @@ function Lista({
               {(i?.version ?? tipos?.[a]) && <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">Tipo {i?.version ?? tipos?.[a]}</span>}
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-700">
-              <CalendarDays size={14} /> {fechaHora(ca.inicio)} a {hora(ca.fin)}
+              <CalendarDays size={14} /> {fechaHora(ca.inicio)} a {hora(ca.fin)} (hora del centro de México)
             </p>
             <p className="text-sm text-gray-600">
               {preguntas} preguntas · {ca.duracionMin} minutos · vale {ca.valor} puntos

@@ -5,7 +5,7 @@ import { CheckCircle2, ClipboardCheck, FileSearch, RotateCcw, ShieldAlert, Shuff
 import { Aviso, Etiqueta, Tarjeta, botonPrimario, botonSecundario, inputBase } from "@/components/posgrado/ui";
 import { usePosgrado } from "@/components/posgrado/PosgradoProvider";
 import { notificar } from "@/lib/avisos-ui";
-import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, marcarRegistrado, reiniciarIntento, tieneExamenGuardado, useExamen, type Incidente, type Intento } from "@/lib/examen";
+import { REMOTO, aprobado, asignarVersion, claveIntento, registrarEnServidor, estadoVentana, habilitarArea, horaMexico, ZONA_EXAMEN, marcarRegistrado, reiniciarIntento, tieneExamenGuardado, useExamen, type Incidente, type Intento } from "@/lib/examen";
 import { RevisionExamen } from "./RevisionExamen";
 import { evaluacionEnCaptura, integrarResultado, nombreArea, type AreaEvalId, type EvaluacionP } from "@/lib/posgrado/datos";
 import { capturasExamen } from "@/lib/profesor";
@@ -27,7 +27,7 @@ function estadoIntento(i?: Intento): { t: string; tono: string } {
   return i.registradoEl ? { t: "Calificación registrada", tono: "bg-emerald-50 text-emerald-700" } : { t: "Terminado", tono: "bg-violet-50 text-violet-800" };
 }
 
-const fechaHora = (s: string) => new Date(s).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fechaHora = (s: string) => horaMexico(s).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONA_EXAMEN });
 
 const POR_EXAMEN = "Examen en línea";
 type Fila = ReturnType<typeof capturasExamen>[number];
@@ -153,7 +153,7 @@ export function AplicacionExamen({ soloLectura = false }: { soloLectura?: boolea
           .map((a) => {
             const ca = config.areas[a];
             const v = estadoVentana(ca);
-            return `${nombreArea(a)}: ${fechaHora(ca.inicio)} a ${new Date(ca.fin).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}, ${ca.duracionMin} min (${v === "abierta" ? "abierto ahora" : v === "antes" ? "aún no abre" : "cerrado"})`;
+            return `${nombreArea(a)}: ${fechaHora(ca.inicio)} a ${horaMexico(ca.fin).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: ZONA_EXAMEN })}, ${ca.duracionMin} min (${v === "abierta" ? "abierto ahora" : v === "antes" ? "aún no abre" : "cerrado"})`;
           })
           .join(" · ")}
         . Cada examen se presenta por separado; los aspirantes habilitados lo ven en su fase de Evaluación.

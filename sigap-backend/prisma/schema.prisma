@@ -333,6 +333,7 @@ model Profesor {
   firmasActa            FirmaActaEntrevista[]
   calificaciones        CalificacionArea[]
   usuario               Usuario?
+  oficiosEvaluacion     OficioEvaluacionDocente[]
   creadoEn              DateTime                @default(now())
   actualizadoEn         DateTime                @updatedAt
 }
@@ -856,4 +857,24 @@ model RespuestaEvaluacionDocente {
   creadoEn DateTime @default(now())
 
   @@index([periodo, cursoId])
+}
+
+/// Oficio de resultados de la evaluación docente firmado por la Subdirección Académica (PDF), uno por docente y
+/// periodo. Se muestra al docente en su sesión cuando está vinculado a su cuenta de profesor.
+model OficioEvaluacionDocente {
+  id            String    @id @default(cuid())
+  /// "B26"
+  periodo       String
+  /// Clave del docente en el preacta (o su nombre si no trae clave)
+  docente       String
+  nombreDocente String
+  profesorId    String?
+  profesor      Profesor? @relation(fields: [profesorId], references: [id], onDelete: SetNull)
+  archivo       String
+  ruta          String
+  subidoEn      DateTime  @default(now())
+  subidoPor     String
+
+  @@unique([periodo, docente])
+  @@index([profesorId])
 }
